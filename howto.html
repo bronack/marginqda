@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to use marginQDA</title>
+<script src="look.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="howto">
+<a class="skip" href="#main">Skip to main content</a>
+<header>
+  <h1>How to use marginQDA</h1>
+  <p class="tagline">You can try your first tags in about ten minutes.</p>
+  <p><a href="index.html">Open marginQDA</a></p>
+</header>
+<main id="main">
+<nav aria-labelledby="on-h">
+  <h2 id="on-h">On this page</h2>
+  <ul class="plainlist">
+    <li><a href="#first">Try it with the practice project</a></li>
+    <li><a href="#own">Use your own interviews</a></li>
+    <li><a href="#safe">Keep your work safe</a></li>
+    <li><a href="#ai">Get help from AI, if you want it</a></li>
+    <li><a href="#ollama">Let marginQDA use Ollama: Mac, Windows, Linux</a></li>
+    <li><a href="#offline">Use marginQDA without internet</a></li>
+  </ul>
+</nav>
+
+<h2 id="first">Try it with the practice project</h2>
+<p>The practice project has two short interviews about a community garden. Both are made up. You can change or delete anything in it.</p>
+<ol>
+  <li>In marginQDA, choose <strong>Add the practice project</strong>. It appears under <strong>Your projects</strong>. Then choose <strong>Open</strong> beside its name.</li>
+  <li>Choose <strong>Read</strong> beside Interview 1. The marked words already have tags. A tag connects a passage with a code, and a code is a short name for an idea.</li>
+  <li>Choose <strong>Back to project</strong>. Then choose <strong>Read</strong> beside Interview 2. Nothing is tagged there yet.</li>
+  <li>Pick some words that seem important to you. With a mouse, drag over them. With the keyboard, the reading screen tells you which keys to press.</li>
+  <li>Under the text, find <strong>Code to</strong>. Type the name of a code and choose <strong>Code it</strong>. If the name is new, marginQDA makes a new code. To give the words several codes at once, choose <strong>Tag this passage</strong> instead.</li>
+  <li>In the blue panel, choose <strong>Codes</strong>. If you do not see the panel, choose <strong>Menu</strong> first. Then choose a code name to see every passage you tagged with it.</li>
+</ol>
+<p>To take back your last change, choose <strong>Undo</strong> right away. To remove an older tag, choose the marked words. marginQDA then shows the codes on them.</p>
+
+<h2 id="own">Use your own interviews</h2>
+<ol>
+  <li>On the first screen, type a name and choose <strong>Create project</strong>. If you are in a project, choose <strong>Back to all projects</strong> first.</li>
+  <li>Open the project and choose <strong>Add a transcript</strong>. marginQDA reads plain text, Word and PDF files. You can add recordings too, and marginQDA can write out the words on your computer.</li>
+  <li>Read, tag, and write memos as you go.</li>
+  <li>When you want a report or a table, choose <strong>Save and export</strong> in the blue panel. Under <strong>Download a report or data files</strong>, you can choose a Word report or a table of passages. You can also choose <strong>Export a web page</strong>.</li>
+</ol>
+
+<p>marginQDA shows dark words on a light page. If you prefer light words on a dark page, choose <strong>Dark</strong> under <strong>Appearance</strong> in the blue panel.</p>
+
+<h2 id="safe">Keep your work safe</h2>
+<p>Your projects are kept in this browser, on this computer. marginQDA does not have a copy, and nobody can get your work back for you. If you clear your browser data, your projects are deleted.</p>
+<p>At the end of each day, choose <strong>Save and export</strong> in the blue panel, then <strong>Save project as a file</strong>, and keep the file where you keep your research data. To open it again, use <strong>Open a saved project file</strong> on the first screen. This works on another computer too.</p>
+
+<h2 id="ai">Get help from AI, if you want it</h2>
+<p>marginQDA works without AI. If you want help, AI can suggest codes, look for passages that answer a question, and suggest themes. You decide about every suggestion, and marginQDA keeps a log of what the AI was asked and what you decided.</p>
+<p>You have two choices:</p>
+<ul class="plainlist">
+  <li><strong>Ollama</strong> is a free program that runs AI on your own computer. Your interviews do not leave the computer. It needs a fairly new computer, and the next part explains how to set it up.</li>
+  <li><strong>Your own key</strong> from Claude, ChatGPT or Gemini. The company charges you for it, and your words are sent to that company. That can be a whole transcript, and your codes. You will want to check your consent forms and your ethics approval first.</li>
+</ul>
+
+<h2 id="ollama">Let marginQDA use Ollama</h2>
+<p>Ollama does not answer a website until you allow it. You allow only marginQDA's address, which is <code>https://marginqda.com</code>. Install Ollama from <a href="https://ollama.com/download" rel="noreferrer">ollama.com/download</a> first. Then follow the steps for your computer.</p>
+<h3 id="mac">Mac</h3>
+<ol data-os="mac">
+  <li>Open the Terminal app. (Press Command and the space bar, type Terminal, and press Return.)</li>
+  <li>Copy this line, paste it into Terminal, and press Return. Terminal shows nothing back when it works.<pre tabindex="0"><code>launchctl setenv OLLAMA_ORIGINS "https://marginqda.com"</code></pre></li>
+  <li>Choose the Ollama icon at the top of the screen and choose Quit Ollama. Then open Ollama again.</li>
+  <li>Your Mac forgets this setting when it restarts. After each restart, do steps 1 to 3 again.</li>
+</ol>
+<h3 id="windows">Windows</h3>
+<ol data-os="windows">
+  <li>Right-click the Ollama icon near the clock and choose Quit Ollama. If you do not see the icon, choose the small arrow near the clock first.</li>
+  <li>Open the Start menu, type "environment variables", and choose "Edit environment variables for your account".</li>
+  <li>Choose New. For the variable name, enter:<pre tabindex="0"><code>OLLAMA_ORIGINS</code></pre></li>
+  <li>For the variable value, enter:<pre tabindex="0"><code>https://marginqda.com</code></pre></li>
+  <li>Choose OK, then OK again. Open Ollama from the Start menu.</li>
+</ol>
+<h3 id="linux">Linux</h3>
+<ol data-os="linux">
+  <li>These steps are for Ollama installed with the command on ollama.com. Open a terminal and run:<pre tabindex="0"><code>sudo systemctl edit ollama.service</code></pre></li>
+  <li>A file opens. Near the top, above the line that starts with "### Edits below this comment", add these two lines. Then save and close the file. In the nano editor, press Control+O, Enter, and Control+X.<pre tabindex="0"><code>[Service]
+Environment="OLLAMA_ORIGINS=https://marginqda.com"</code></pre></li>
+  <li>Start Ollama again by running:<pre tabindex="0"><code>sudo systemctl daemon-reload &amp;&amp; sudo systemctl restart ollama</code></pre></li>
+</ol>
+<h3 id="after">Then, in marginQDA</h3>
+<ol>
+  <li>On the first screen, choose <strong>AI settings</strong>, and then <strong>Check this computer</strong>.</li>
+  <li>Choose <strong>Ollama</strong>. Under <strong>Install Ollama</strong>, marginQDA names a model that fits your computer and shows how to download it.</li>
+  <li>Choose <strong>Test connection</strong>. Your browser may ask if marginQDA can connect to other programs on your computer. If you want to use Ollama, choose <strong>Allow</strong>.</li>
+</ol>
+<p>If it does not work, read the message under <strong>Set up Ollama</strong>. Then quit Ollama, open it again, and choose <strong>Test connection</strong> once more. We have tried Ollama with marginQDA in Chrome only, so another browser may not work. You can also code without AI.</p>
+<p>If you already have other addresses in <code>OLLAMA_ORIGINS</code>, keep them, and add a comma and marginQDA's address at the end.</p>
+
+<h2 id="offline">Use marginQDA without internet</h2>
+<p>Open marginQDA once with internet, and wait until it says that it can open without internet. Bookmark the address, or install marginQDA from your browser's menu if your browser offers it.</p>
+<p>AI from a company, and downloading a model, still need internet.</p>
+<p><a href="index.html">Open marginQDA</a></p>
+</main>
+</body>
+</html>

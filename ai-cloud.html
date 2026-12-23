@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IfxgyZhNybQpfwwtrTBuDntiJd+i+MatJGx/S+PKt6I='; connect-src https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com">
+<meta name="referrer" content="no-referrer">
+<title>marginQDA AI connection</title>
+</head>
+<body>
+<script>
+// Sends one request to one of three AI companies, and nothing else. It runs sandboxed, so it cannot reach anything Margin keeps.
+// The key and the words are only in this page's memory, and the page is thrown away after one answer.
+(function () {
+  'use strict';
+  var PLACES = ['https://api.anthropic.com/v1/', 'https://api.openai.com/v1/', 'https://generativelanguage.googleapis.com/v1beta/'];
+  var busy = false;
+  function send(message) { parent.postMessage(message, '*'); }
+  async function ask(m) {
+    try {
+      var href = new URL(m.url).href;
+      if (!PLACES.some(function (p) { return href.indexOf(p) === 0; })) throw new Error('refused');
+      var res = await fetch(href, { method: m.method, headers: m.headers, body: m.body || undefined,
+        credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', redirect: 'error' });
+      send({ type: 'answer', status: res.status, text: await res.text() });
+    } catch (e) {
+      send({ type: 'answer', status: 0, text: '' });
+    }
+  }
+  addEventListener('message', function (e) {
+    if (e.source !== parent || !e.data || e.data.type !== 'send' || busy) return;
+    busy = true;
+    ask(e.data);
+  });
+  send({ type: 'ready' });
+})();
+</script>
+</body>
+</html>

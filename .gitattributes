@@ -1,0 +1,5 @@
+*.docx binary
+*.pdf binary
+# compressed code: do not show it in diffs
+vendor/speech-*.js -diff
+vendor/*.txt -diff

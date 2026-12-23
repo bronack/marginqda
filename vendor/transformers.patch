@@ -1,0 +1,170 @@
+--- a/transformers.js
++++ b/transformers.js
+@@ -32581,6 +32581,9 @@
+ };
+ 
+ // src/models/whisper/modeling_whisper.js
++function encoder_frames(num_mel_frames) {
++  return Math.max(Math.floor(num_mel_frames / 2), 1);
++}
+ var WhisperPreTrainedModel = class extends PreTrainedModel {
+   requires_attention_mask = false;
+   main_input_name = "input_features";
+@@ -32661,6 +32664,7 @@
+         new SuppressTokensAtBeginLogitsProcessor(generation_config.begin_suppress_tokens, init_tokens.length)
+       );
+     }
++    const return_dict_requested = generation_config.return_dict_in_generate;
+     if (generation_config.return_token_timestamps) {
+       if (!generation_config.alignment_heads) {
+         throw new Error(
+@@ -32689,12 +32693,17 @@
+       decoder_input_ids: init_tokens,
+       ...kwargs
+     });
++    const past_key_values = outputs["past_key_values"];
++    if (!return_dict_requested && past_key_values && past_key_values !== kwargs.past_key_values) {
++      await past_key_values.dispose();
++      delete outputs["past_key_values"];
++    }
+     if (generation_config.return_token_timestamps) {
+       outputs["token_timestamps"] = this._extract_token_timestamps(
+         // @ts-expect-error TS2345
+         outputs,
+         generation_config.alignment_heads,
+-        generation_config.num_frames,
++        generation_config.num_frames == null ? null : encoder_frames(generation_config.num_frames),
+         0.02,
+         init_tokens.length
+       );
+@@ -32713,16 +32722,18 @@
+     const return_token_timestamps = generation_config.return_token_timestamps;
+     const input_features = inputs;
+     const total_frames = input_features.dims[2];
++    const content_frames = Math.min(generation_config.num_frames ?? total_frames, total_frames);
+     const input_stride = 2;
+     const max_source_positions = (
+       /** @type {number} */
+       this.config.max_source_positions
+     );
+     const num_segment_frames = input_stride * max_source_positions;
++    const supplied_past_key_values = kwargs.past_key_values;
+     let seek = 0;
+     const allTokens = [];
+     const allTokenTimestamps = [];
+-    while (seek < total_frames) {
++    while (seek < content_frames) {
+       const seek_end = Math.min(seek + num_segment_frames, total_frames);
+       const segment_input = input_features.slice(null, null, [seek, seek_end]);
+       let segment_features;
+@@ -32758,6 +32769,9 @@
+           ...kwargs
+         })
+       );
++      if (outputs.past_key_values && outputs.past_key_values !== supplied_past_key_values) {
++        await outputs.past_key_values.dispose();
++      }
+       const raw_sequence = return_token_timestamps ? outputs.sequences : (
+         /** @type {Tensor} */
+         outputs
+@@ -32768,7 +32782,7 @@
+         outputs["token_timestamps"] = this._extract_token_timestamps(
+           outputs,
+           generation_config.alignment_heads,
+-          Math.floor((seek_end - seek) / input_stride),
++          encoder_frames(Math.min(seek_end, content_frames) - seek),
+           0.02,
+           init_tokens.length
+         );
+@@ -32847,6 +32861,9 @@
+       throw new Error(
+         "Model outputs must contain cross attentions to extract timestamps. This is most likely because the model was not exported with `output_attentions=True`."
+       );
++    }
++    if (num_frames != null && num_frames < 1) {
++      throw new Error(`\`num_frames\` must be at least 1 (got ${num_frames}).`);
+     }
+     if (num_frames == null) {
+       logger.warn(
+@@ -32875,7 +32892,7 @@
+             `Layer index ${l} is out of bounds for cross attentions (length ${cross_attentions.length}).`
+           );
+         }
+-        return num_frames ? cross_attentions[l].slice(null, h, null, [0, num_frames]) : cross_attentions[l].slice(null, h);
++        return num_frames != null ? cross_attentions[l].slice(null, h, null, [0, num_frames]) : cross_attentions[l].slice(null, h);
+       })
+     ).permute(1, 0, 2, 3);
+     const [std, calculatedMean] = std_mean(weights, -2, 0, true);
+@@ -32895,7 +32912,8 @@
+         }
+       }
+     }
+-    const croppedWeights = num_input_ids > 0 ? smoothedWeights.slice(null, null, [num_input_ids, smoothedWeights.dims[2]], null) : smoothedWeights;
++    const num_skipped_rows = Math.max(num_input_ids - 1, 0);
++    const croppedWeights = num_skipped_rows > 0 ? smoothedWeights.slice(null, null, [num_skipped_rows, smoothedWeights.dims[2]], null) : smoothedWeights;
+     const batchedMatrices = [mean(croppedWeights, 1)];
+     const timestampsShape = generate_outputs.sequences.dims;
+     const timestamps = new Tensor3(
+@@ -32904,25 +32922,44 @@
+       timestampsShape
+     );
+     for (let batch_idx = 0; batch_idx < timestampsShape[0]; ++batch_idx) {
+-      const matrix = batchedMatrices[batch_idx].neg().squeeze_(0);
+-      const [text_indices, time_indices] = dynamic_time_warping(matrix.tolist());
+-      const diffs = Array.from(
+-        { length: text_indices.length - 1 },
+-        (v, i) => text_indices[i + 1] - text_indices[i]
+-      );
+-      const jumps = mergeArrays([1], diffs).map((x) => !!x);
+-      const jump_times = [];
+-      for (let i = 0; i < jumps.length; ++i) {
+-        if (jumps[i]) {
+-          jump_times.push(time_indices[i] * time_precision);
++      const matrix = batchedMatrices[batch_idx].neg().squeeze_(0).tolist();
++      const [text_indices, time_indices] = dynamic_time_warping(matrix);
++      const max_lead = Math.round(0.2 / time_precision);
++      const peak_window = 5;
++      const max_rows = 2;
++      const num_rows = matrix.length;
++      const run_start = new Array(num_rows).fill(-1);
++      const run_end = new Array(num_rows).fill(-1);
++      for (let i = 0; i < text_indices.length; ++i) {
++        const row = text_indices[i];
++        if (run_start[row] < 0) run_start[row] = time_indices[i];
++        run_end[row] = time_indices[i];
++      }
++      const run_lengths = run_start.map((start, row) => run_end[row] - start + 1).sort((a, b) => a - b);
++      const median_run = run_lengths[num_rows >> 1];
++      const row_times = [];
++      for (let row = 0; row < num_rows; ++row) {
++        const start = run_start[row];
++        const end = run_end[row];
++        let peak = start;
++        let best = Infinity;
++        for (let j = start; j <= end; ++j) {
++          let sum = 0;
++          const lo = Math.max(start, j - peak_window);
++          const hi = Math.min(end, j + peak_window);
++          for (let k = lo; k <= hi; ++k) sum += matrix[row][k];
++          if (sum / (hi - lo + 1) < best) {
++            best = sum / (hi - lo + 1);
++            peak = j;
++          }
+         }
+-      }
+-      const padded = new Array(num_input_ids).fill(0);
+-      padded.push(...jump_times);
+-      if (jump_times.length > 0) {
+-        padded.push(jump_times.at(-1));
+-      }
+-      timestamps[batch_idx].data.set(padded);
++        const next_start = row + 1 < num_rows ? run_start[row + 1] : end + 1;
++        const frame = Math.max(start, peak - max_lead, next_start - max_rows * median_run);
++        row_times.push(Math.max(frame * time_precision, row_times.at(-1) ?? 0));
++      }
++      const padded = new Array(num_skipped_rows + 1).fill(0);
++      padded.push(...row_times);
++      timestamps[batch_idx].data.set(padded.slice(0, timestampsShape[1]));
+     }
+     return timestamps;
+   }

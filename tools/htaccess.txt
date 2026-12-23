@@ -1,0 +1,21 @@
+# For a website on Apache or LiteSpeed. marginQDA has to come from https, or AI and opening without internet do not work.
+Options -Indexes
+AddType text/javascript .js
+AddType application/manifest+json .webmanifest
+AddType application/wasm .wasm
+AddType image/svg+xml .svg
+<IfModule mod_rewrite.c>
+RewriteEngine On
+# One address only. A browser keeps the projects of www.example.com and example.com apart, so a person could seem to have lost them.
+RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+<IfModule mod_headers.c>
+Header always set X-Content-Type-Options "nosniff"
+Header always set Referrer-Policy "no-referrer"
+Header always set Content-Security-Policy "frame-ancestors 'self'"
+Header set Cache-Control "no-cache"
+</IfModule>

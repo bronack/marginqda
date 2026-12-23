@@ -1,0 +1,16 @@
+marginQDA: extra permission for what you export
+
+This is an additional permission under section 7 of the GNU Affero General
+Public License, version 3 ("the License").
+
+When you use marginQDA to export or save something, such as a web page, a Word
+file, a Markdown report, a data file or a project file, that file may contain
+parts of marginQDA's own code and text. You may use, share, change and publish
+the exported file under any terms you choose. The License does not apply to it
+just because marginQDA made it.
+
+This permission does not cover marginQDA itself, and it does not cover taking
+marginQDA's code out of an exported file to build another program.
+
+If you change marginQDA, you may keep this permission in your version, or
+remove it. You do not have to keep it.
