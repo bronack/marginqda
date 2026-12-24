@@ -7,7 +7,7 @@
   var T = root.MarginTranscribe;
   var Models = root.MarginModels;
   var M = root.MarginMedia;
-  var STOPPED = 'Stopped. Nothing was added.';
+  var STOPPED = 'Stopped. Nothing was added.', NO_MODEL = 'The download was stopped.';
 
   function mbNumber(bytes) { return Math.max(1, Math.round(bytes / 1e6)).toLocaleString('en-US'); }
   function mb(bytes) { return mbNumber(bytes) + ' MB'; }
@@ -21,7 +21,7 @@
     var $job = $('job'), $jobText = $('job-text'), $bar = $('job-progress'), $jobCancel = $('job-cancel');
     var $jobOpen = $('job-open'), $jobSlow = $('job-slow'), $jobClose = $('job-close'), $live = $('job-live');
     var $words = $('job-words');
-    var $list = $('models-list'), $empty = $('models-empty'), $listMsg = $('models-msg');
+    var $list = $('models-list'), $get = $('models-get'), $pick = $('models-pick'), $download = $('models-download'), $listMsg = $('models-msg');
 
     var shown = null;       // { project, file } of the recording on screen
     var latest = null;      // its newest transcript
@@ -32,7 +32,8 @@
     // the person throws it away. why: 'full', 'failed', 'recording' (removed) or 'project' (deleted).
     var language = 'en';
     var noChip = false;     // the graphics chip failed once: do not offer it again until the page is reloaded
-    var token = 0, listToken = 0, asking = null;
+    var WAIT = 'Wait for it to finish, or choose Cancel in the bar at the bottom of the screen.';
+    var token = 0, listToken = 0, asking = null, listEnv = null;
 
     T.LANGUAGES.forEach(function (l) { $language.appendChild(c.el('option', { value: l.code }, l.name)); });
 
@@ -87,7 +88,7 @@
       var minutes = (seconds || 600) / speed / 60;
       var n = Math.round(minutes);
       var time = minutes < 0.9 ? 'less than a minute' : 'about ' + n + (n === 1 ? ' minute' : ' minutes');
-      var guess = measured ? '.' : ' (a guess until you have used it once).';
+      var guess = measured ? '.' : ' (a guess).';
       return seconds ? 'Your ' + M.formatTime(Math.round(seconds)) + ' recording: ' + time + guess :
         time.charAt(0).toUpperCase() + time.slice(1) + ' of work for each 10 minutes of audio on this computer' + guess;
     }
@@ -123,8 +124,7 @@
         var about = c.el('div', { id: id + '-about' });
         about.appendChild(c.el('p', { 'class': 'hint' }, m.description));
         if (kind) {
-          about.appendChild(c.el('p', { 'class': 'hint' }, have(m.id, kind) ? 'Already on this computer.' :
-            mb(m[kind].total) + ' download, once.' + (m[kind].total > 1e8 ? ' A large download can take several minutes.' : '')));
+          about.appendChild(c.el('p', { 'class': 'hint' }, have(m.id, kind) ? 'Already on this computer.' : mb(m[kind].total) + ' download.'));
           about.appendChild(c.el('p', { 'class': 'hint' }, speedText(m.id, kind, lengthOfShown())));
         } else {
           about.appendChild(c.el('p', { 'class': 'err' }, 'Cannot be used here. ' + why));
@@ -157,11 +157,16 @@
       showError('');
       $from.hidden = !x || x.installed;
       var size = x ? x.model[x.kind].total : 0;
-      var short = !!x && !x.installed && typeof free === 'number' && free < size * 1.05;
-      $room.hidden = !short;
-      $room.textContent = short ? 'There is not enough room in this browser. This model needs ' + mb(size) + ' and there is room for ' +
-        Math.floor(free / 1e6).toLocaleString('en-US') + ' MB. Choose a smaller model, or free up space on this computer.' : '';
+      showRoom($room, x && !x.installed ? size : 0, free);
       $go.textContent = !x || x.installed ? 'Start transcribing' : 'Download ' + mb(size) + ' and transcribe';
+    }
+
+    // Says so when a download of this size does not fit. free: null if the browser does not tell.
+    function showRoom(p, size, free) {
+      var short = typeof free === 'number' && free < size * 1.05;
+      p.hidden = !short;
+      p.textContent = short ? 'There is not enough room in this browser. This model needs ' + mb(size) + ' and there is room for ' +
+        Math.floor(free / 1e6).toLocaleString('en-US') + ' MB. Choose a smaller model, or free up space on this computer.' : '';
     }
 
     function showError(msg) { $err.textContent = msg ? 'Problem: ' + msg : ''; $err.hidden = !msg; }
@@ -187,7 +192,7 @@
       if (c.busy() || !setup || !shown) return;
       var x = chosen();
       if (!x) { showError('Choose a speech model.'); return; }
-      if (job) { showError('marginQDA is already writing out a recording. Wait for it to finish, or choose Cancel in the bar at the bottom of the screen.'); return; }
+      if (job) { showError(job.o.only ? 'A speech model is still downloading. ' + WAIT : 'marginQDA is already writing out a recording. ' + WAIT); return; }
       if (after && after.unsaved) { showError('The transcript of "' + after.unsaved.o.name + '" has not been saved yet. In the bar at the bottom of the screen, save it or throw it away first.'); return; }
       if (!$room.hidden) { showError($room.textContent); return; }
       var file = shown.file, projectId = shown.project.id;
@@ -270,9 +275,7 @@
       try {
         var installed = await Models.installed();
         if (!installed.some(function (m) { return m.id === o.modelId && m.kind === o.kind; })) {
-          await Models.download(o.modelId, o.kind, { signal: signal, onProgress: function (p) {
-            progress(mine, 'download', p.loaded, p.total, 'Downloading ' + model.name + ': ' + mbNumber(p.loaded) + ' of ' + mb(p.total));
-          } });
+          await fetchModel(mine, model);
           renderModels();
         }
         var file = await store.getFile(o.recordingId);
@@ -301,6 +304,29 @@
               o: Object.assign({}, o, { kind: 'cpu' }) } } : null);
         } else if (code) finish(mine, e.message);
         else finish(mine, 'The recording could not be written out, so nothing was added. Try again.');
+      } finally {
+        renderModels();
+      }
+    }
+
+    function fetchModel(mine, model) {
+      return Models.download(model.id, mine.o.kind, { signal: mine.control.signal, onProgress: function (p) {
+        progress(mine, 'download', p.loaded, p.total, 'Downloading ' + model.name + ': ' + mbNumber(p.loaded) + ' of ' + mb(p.total));
+      } });
+    }
+
+    // A speech model on its own, from the home screen. only: there is no recording in this job.
+    async function getModel(id, kind) {
+      var model = Models.get(id), mine = job = { control: new AbortController(), o: { only: true, modelId: id, kind: kind }, phase: '', quarter: 0 };
+      after = null;
+      $bar.removeAttribute('value');
+      bar({ text: 'Starting the download of ' + model.name + '.', running: true });
+      announce('Started downloading ' + model.name + '.');
+      try {
+        await fetchModel(mine, model);
+        finish(mine, model.name + ' is ready.');
+      } catch (e) {
+        finish(mine, e && typeof e.code === 'string' ? e.message : 'The speech model could not be downloaded. Try again.');
       } finally {
         renderModels();
       }
@@ -365,7 +391,7 @@
       if (!job) return;
       var mine = job;
       mine.control.abort();
-      finish(mine, why || STOPPED);
+      finish(mine, mine.o.only ? NO_MODEL : why || STOPPED);
     }
 
     // Recordings or transcripts that are gone: their job stops, and the bar no longer offers them.
@@ -389,14 +415,14 @@
 
     // Everything is being removed: stop, and leave no name of anything on the screen.
     function clear(why) {
-      var was = !!job;
+      var was = job;
       after = null;
       hide();
       stop(why);
-      if (was) { after = null; bar({ text: why || STOPPED }); }
+      if (was) { after = null; bar({ text: was.o.only ? NO_MODEL : why || STOPPED }); }
       else closeBar();
       $list.textContent = '';
-      $empty.hidden = false;
+      $get.hidden = true;
       $listMsg.textContent = '';
       asking = null;
     }
@@ -448,7 +474,6 @@
       try { installed = await Models.installed(); } catch (e) { /* no storage, no models */ }
       if (mine !== listToken) return;
       $list.textContent = '';
-      $empty.hidden = installed.length > 0;
       installed.forEach(function (m) {
         var key = m.id + '-' + m.kind;
         var name = Models.get(m.id).name + (m.kind === 'cpu' ? ' (slower, no graphics chip)' : ' (for the graphics chip)');
@@ -497,11 +522,46 @@
         $list.appendChild(li);
       });
       if (focus && $(focus)) $(focus).focus();
+      await offerModels(installed, mine);
     }
+
+    // No speech model here yet: offer the ones that this computer can use, with the recommended one chosen.
+    async function offerModels(installed, mine) {
+      if (installed.some(function (m) { return !Models.get(m.id).ai; })) { $get.hidden = true; return; }
+      var env = await Models.probe();
+      if (mine !== listToken) return;
+      listEnv = env;
+      var was = $pick.value, rec = S.recommend(Object.assign({}, env, { gpu: env.gpu && !noChip })).id;
+      $pick.textContent = '';
+      Models.LIST.forEach(function (m) {
+        var kind = kindFor(m.id, env);
+        if (kind) $pick.appendChild(c.el('option', { value: m.id }, m.name + ', ' + mb(m[kind].total) + (m.id === rec ? ' (recommended)' : '')));
+      });
+      $pick.value = was || rec;
+      if (!$pick.value) $pick.value = rec || 'tiny';   // the one chosen before cannot be used here any more
+      showPick();
+      $get.hidden = false;
+    }
+    function showPick() {
+      var m = Models.get($pick.value);
+      $download.textContent = 'Download ' + m.name;
+      $('models-about').textContent = m.description + ' It will come from huggingface.co.';
+      showRoom($('models-room'), m[kindFor(m.id, listEnv)].total, listEnv.freeBytes);
+    }
+    $pick.addEventListener('change', function () { say(''); showPick(); });
+    $download.addEventListener('click', function () {
+      if (c.busy() || !$('models-room').hidden) return;
+      if (job) { say((job.o.only ? 'A speech model is already downloading. ' : 'marginQDA is writing out a recording. ') + WAIT, 'error'); return; }
+      if (after && after.unsaved) { say('The transcript of "' + after.unsaved.o.name + '" has not been saved yet. In the bar at the bottom of the screen, save it or throw it away first.', 'error'); return; }
+      say('');
+      getModel($pick.value, kindFor($pick.value, listEnv));
+      $jobText.focus({ preventScroll: true });
+    });
 
     return {
       showRecording: showRecording, hide: hide, stop: stop, stopFor: stopFor, removedElsewhere: removedElsewhere, clear: clear,
       running: function () { return !!job; },
+      writing: function () { return !!job && !job.o.only; },
       // The finished transcript that is not saved yet: { name, projectId, recordingId }, or null.
       unsaved: function () {
         var o = after && after.unsaved ? after.unsaved.o : job && job.saving ? job.o : null;

@@ -545,7 +545,7 @@
     function drawCeMemo(code) {
       $ceMemoHolder.textContent = '';
       ceMemoBox = d.memoBox({ id: 'ce-memo-text', key: 'code:' + code.id, label: 'Memo on this code', value: code.memo || '',
-        hint: 'Your thoughts about this code: how you use it, and what to watch for.', saveLabel: 'Save memo on ' + code.name,
+        hint: 'How you use this code, and what to watch for.', saveLabel: 'Save memo on ' + code.name,
         onSave: saveCodeMemo });
       $ceMemoHolder.appendChild(ceMemoBox.root);
     }
@@ -1779,11 +1779,9 @@
     function stageFor(f) {
       var media = M.isMedia(f);
       $('media-gone').hidden = !(media && f.missing);
-      $('media-note').hidden = !!f.missing;
-      $('media-list-hint').textContent = f.missing ? 'Choose View codes and memo to review them.' : 'Play a stretch to hear or see it again. Choose View codes and memo to review them.';
       $('time-start-now').hidden = $('time-end-now').hidden = !!f.missing;
       if (media && f.missing) { $('media-gone-name').textContent = 'The original file is "' + f.name + '", ' + M.lengthLabel(f.duration) + ' long, ' + sizeOf(f.bytes) + '.'; d.fieldError($('media-gone-in'), null); }
-      $pickHelp.textContent = media && f.missing ? 'Type the start and end times yourself. The recording cannot be played here until you add its file.' : media ? 'Play the recording and pause where you want to start or end. Use the current-time buttons, or type the times yourself.' : 'Drag across the text. Or click the text, then press the Up and Down arrow keys to move by sentence. Hold Shift to add sentences. Press Enter to tag.';
+      $pickHelp.textContent = media && f.missing ? 'Type the start and end times.' : media ? 'Play the recording and pause where you want to start or end, or type the times.' : 'Drag across the text. Or click the text, press Up and Down to move by sentence, hold Shift to add sentences, and press Enter to tag.';
       if (media && f.missing) $mediaPosition.textContent = 'Recording length: ' + M.lengthLabel(f.duration) + '.';
       else if (media) {
         mediaUrl = URL.createObjectURL(f.blob);

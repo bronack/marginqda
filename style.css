@@ -2,11 +2,7 @@
 :root { --fg:#111; --bg:#fff; --muted:#44566a; --accent:#14508c; --line:#66788a; --soft:#c8d3de; --faint:#e6ecf2; --panel:#f4f7fa; --hover:#eaf1f8; --chosen:#d6e6f5; --tile:#e7eff7;
   --ok:#0b4d1f; --focus:#0057b8; --bad:#8a0000; --on:#fff; --navy:#0d2c4e;
   --mark1:#ffe894; --mark2:#ffd24d; --mark3:#ffb83d; --pick:#cfe3ff; --markline:#8a6800; --tipbg:#fff; --bar:0px; --foot:0px; --quick:0px; --job:0px; }
-/* look.js decides: light, unless the person chose otherwise. */
 :root { color-scheme:light; }
-:root.dark { --fg:#fff; --bg:#000; --muted:#c5d0da; --accent:#8cc4ff; --line:#8696a6; --soft:#3a4856; --faint:#26313c; --panel:#10181f; --hover:#1a2733; --chosen:#1d3a57; --tile:#121d28;
-  --ok:#9dffb4; --focus:#ffd54a; --bad:#ffb3b3; --on:#04182c;
-  --mark1:#5c4a00; --mark2:#6e4d00; --mark3:#7d4300; --pick:#17386b; --markline:#ffd23f; --tipbg:#10181f;  color-scheme:dark; }
 html { font-size:125%; scroll-padding:calc(var(--bar) + .5rem) 0 calc(var(--foot) + var(--job) + .5rem); }
 /* Only for the text: with this on the whole page, the browser would scroll with every letter typed in the bar itself. */
 #text [data-s], #text .line, #text .lineedit, #text .saved, #text .ask { scroll-margin-bottom:var(--quick); }
@@ -155,6 +151,8 @@ mark.coded.memo-end::after { content:"\00a0\270E"; content:"\00a0\270E" / ""; fo
 .model .hint { margin:0 0 0 1.9rem; }
 .tag { display:inline-block; font-weight:bold; border:2px solid var(--line); border-radius:4px; padding:0 .4rem; margin-left:.5rem; font-size:.85rem; }
 #models-list .name, #models-list .meta { display:block; }
+#models-pick { flex:0 1 20rem; width:auto; min-width:0; margin:0; }
+#models-get .inline { align-items:center; }
 #tx-options { font-size:1rem; margin-top:.5rem; }
 
 /* A transcript made from a recording: a time beside each line. The line being played has a bar, not only a colour. */
@@ -285,12 +283,14 @@ a { color:var(--accent); overflow-wrap:anywhere; }
 .tool { color:var(--fg); background:transparent; border-color:transparent; min-width:4rem; min-height:2.9rem; padding:.2rem .5rem; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.1rem; font-size:.75rem; line-height:1.3; }
 .tool:hover { background:var(--hover); }
 #foot { position:sticky; bottom:var(--job); z-index:3; max-height:40vh; overflow-y:auto; background:#0d2c4e; color:#fff; padding:.25rem .8rem; display:flex; flex-wrap:wrap; gap:0 1rem; align-items:center; font-size:.8rem; }
-#foot p { margin:0 0 0 auto; color:#d5e5f5; }
+#foot p { margin:0 0 0 auto; }
+#foot a { display:inline-block; padding:.15rem 0; color:#fff; }
+#foot :focus-visible { outline-color:#ffd23f; outline-offset:0; }
 #status, #foot-say { font-weight:bold; overflow-wrap:anywhere; flex:0 1 auto; }
 #status.ok, #foot-say.ok { color:#a9f0bd; }
 #status.error, #status.warn, #foot-say.error { color:#ffd9a0; }
 body.home #nav, body.noproject #nav, body.home #bar, body.noproject #bar, body.home #menu-btn, body.noproject #menu-btn { display:none; }
-body:not(.home) #left-foot > :not(#look), body:not(.home) .keep:not(#offline-note), body.reader #offline-note, body:not(.home) #file-note, body:not(.home) .tagline { display:none; }
+body:not(.home) #left-foot, body:not(.home) .keep:not(#offline-note), body.reader #offline-note, body:not(.home) #file-note, body:not(.home) .tagline { display:none; }
 body:not(.home) #offline-note { flex-basis:100%; font-size:.75rem; margin:0; }
 body:not(.home) header { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; padding:.6rem .8rem; }
 body:not(.home) header .mark { width:1.7rem; height:1.7rem; }
@@ -307,9 +307,6 @@ body.home header h1 { font-size:2.6rem; line-height:1.1; margin:.4rem 0 .5rem; }
 body.home .keep { color:#d5e5f5; }
 #left-foot a { display:inline-block; padding:.2rem 0; }
 body.home #left-foot { padding:.5rem 1.75rem 1.5rem; }
-body:not(.home) #left-foot { padding:.4rem .8rem .8rem; flex-basis:100%; box-sizing:border-box; }
-#look { margin:.5rem 0; font-size:.8rem; }
-#look select { max-width:14rem; padding:.3rem; border-color:#fff; }
 #left-foot button { color:#fff; background:transparent; border-color:#fff; }
 #left-foot button:hover { background:rgba(255,255,255,.14); }
 body.home #main { padding:1.5rem 1.5rem 2rem; max-width:60rem; }
@@ -318,6 +315,7 @@ body.home #main { padding:1.5rem 1.5rem 2rem; max-width:60rem; }
 .tiles .ico { width:1.7rem; height:1.7rem; }
 .tiles h2 { margin:.2rem 0 .4rem; }
 .tiles .hint { font-size:.8rem; }
+.tiles input[type=text] { margin-bottom:.6rem; }
 .tiles .filepick { border:0; padding:0; background:transparent; }
 .tiles .filepick::file-selector-button { display:block; margin:0 0 .3rem; }
 #list { border-top:1px solid var(--soft); }
@@ -407,13 +405,13 @@ body.codes .topbar .sizer, body.codes #pick-area, body.codes #mark-key, body.cod
 @media (max-width: 59.99rem) {
   body:not(.home):not(.noproject):not(.howto) #left { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; }
   body:not(.home):not(.noproject) #menu-btn { display:block; margin-right:.75rem; color:#fff; background:transparent; border-color:#fff; }
-  #quick .hint, #foot-kept { display:none; }
+  #quick .hint { display:none; }
   body.home header { padding:1rem 1rem 0; }
   body.home header .mark { width:3rem; height:3rem; }
   body.home header h1 { font-size:1.8rem; }
   body.home #left-foot { padding:.5rem 1rem 1rem; }
   #nav { flex-basis:100%; padding-bottom:.75rem; }
-  body:not(.menu) #nav, body:not(.menu) #bar, body:not(.home):not(.noproject):not(.menu) #left-foot { display:none; }
+  body:not(.menu) #nav, body:not(.menu) #bar { display:none; }
 }
 /* A window that is not high enough for bars that stay: they scroll away with the page. */
 @media (max-height: 30rem) {

@@ -43,7 +43,6 @@ async function e2eAi(browser, url, label, origin, external, isLocal) {
   const HOSTS = /^(https:\/\/(api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis\.com|huggingface\.co)|http:\/\/localhost:11434)\//;
   async function newContext(o = {}) {
     const ctx = await browser.newContext({ viewport: o.viewport || { width: 1280, height: 850 }, colorScheme: o.dark ? 'dark' : 'light' });
-    if (o.dark) await ctx.addInitScript(() => { if (window === top) localStorage.setItem('margin-qda-look', 'dark'); });   // dark is a choice now
     ctx.on('request', r => { const u = r.url(); if (!isLocal(u, origin) && !HOSTS.test(u)) external.push(u); });
     await ctx.route(HOSTS, async route => {
       const q = route.request(), u = new URL(q.url());
@@ -102,7 +101,7 @@ async function e2eAi(browser, url, label, origin, external, isLocal) {
   await see(page, '#ai-project-log', 'AI log (0)');
   await page.locator('#ai-project-log').click();
   await focused(page, '#ailog-h');
-  await see(page, '#ailog-empty', 'The log is empty. No AI has been used in this project.');
+  await see(page, '#ailog-empty', 'The log is empty.');
   await shot(page, label[0] + '-log-empty');
   await page.reload();   // the address leads back to the same screen
   await useFakeModel(page);
@@ -214,7 +213,7 @@ async function e2eAi(browser, url, label, origin, external, isLocal) {
 
   // ----- the warning for this project -----
   await see(page, '#ai-allow-warn', 'Transcripts from this project will leave your computer.');
-  await see(page, '#ai-allow', 'check your consent form and your IRB approval');
+  await see(page, '#ai-allow', 'Do your consent form and your IRB approval say');
   await shot(page, 'warning');
   assert.deepEqual(await ask(page, KEY), { code: 'setup', need: 'permission', message: 'AI is not set up for this project yet, so nothing was sent.' });
   await page.locator('#ai-allow-go').click();
@@ -326,7 +325,7 @@ async function e2eAi(browser, url, label, origin, external, isLocal) {
   await see(page, '#ai-home-now', 'No AI is chosen');
   await see(page, '#models-list', 'Built-in AI');
   await page.getByRole('button', { name: 'Remove all marginQDA data from this browser', exact: true }).click();
-  await see(page, '#remove-all-warning', 'AI log of every project');
+  await see(page, '#remove-all-warning', 'codes, memos and AI log');
   await page.getByRole('button', { name: 'Yes, remove all marginQDA data', exact: true }).click();
   await page.getByText('All marginQDA data kept here was removed.').waitFor();
   await see(page, '#ai-home-now', 'No AI is chosen');

@@ -4,10 +4,7 @@ Open source qualitative data analysis that runs in your browser. Your research s
 
 Use it at [marginqda.com](https://marginqda.com). It is free.
 
-
 ## The screens
-
-marginQDA is light for everyone. **Appearance** in the blue panel changes that to dark, or to what the computer is set to. The choice is kept in the browser (`look.js`).
 
 The start screen has a new project, a project file, the practice project and your projects. Inside a project, the blue panel on the left leads to **Files**, **Codes**, **Project memo**, **Ask your data**, **Find themes**, **AI log**, **AI settings** and **Save and export**. The menus on top have the same places as tools. In a narrow window, both are behind **Menu**. Codes can be opened without a transcript. Under a transcript, **Code to** gives the picked words a code by name.
 

@@ -14,7 +14,7 @@
   function create(c) {
     function $(id) { return document.getElementById(id); }
     var $text = $('text'), $view = $('media-view'), $audio = $('audio-player'), $video = $('video-player');
-    var $options = $('tx-options'), $missing = $('tx-missing'), $tools = $('line-area'), $note = $('media-note');
+    var $options = $('tx-options'), $missing = $('tx-missing'), $tools = $('line-area');
     var $position = $('media-position');
     var $hear = $('tx-hear'), $follow = $('tx-follow'), $here = $('play-here'), $pause = $('play-pause'), $edit = $('edit-line');
 
@@ -53,7 +53,6 @@
       now = -1; touched = -1; roving = 0;
       $view.hidden = false;
       $view.parentNode.classList.add('linked');
-      $note.hidden = true;
       $position.hidden = true;
       $tools.hidden = false;
       $('line-h').textContent = recording ? 'Hear and correct' : 'Correct the words';
@@ -81,7 +80,6 @@
       on = false; player = null; lineMs = []; editing = null; down = null;
       if (url) { URL.revokeObjectURL(url); url = null; }   // reader.leave() has already emptied the player
       $view.parentNode.classList.remove('linked');
-      $note.hidden = false;
       $position.hidden = false;
       $options.hidden = $missing.hidden = $tools.hidden = true;
       $missing.textContent = '';

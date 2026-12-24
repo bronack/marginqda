@@ -218,7 +218,7 @@
     root.appendChild(el('label', { 'for': o.id }, o.label));
     var base = o.describedBy || '';
     if (o.hint) {
-      root.appendChild(el('p', { id: o.id + '-hint', 'class': 'hint' }, o.hint + ' It is not saved until you choose Save memo. To remove it, empty the box and save.'));
+      root.appendChild(el('p', { id: o.id + '-hint', 'class': 'hint' }, o.hint));
       base = o.id + '-hint';
     }
     var ta = el('textarea', { id: o.id, rows: String(o.rows || 5), autocomplete: 'off', maxlength: String(MAXM) });
@@ -376,9 +376,9 @@
         confirm.appendChild(el('h3', { id: 'delete-project-h' }, 'Delete "' + p.name + '"?'));
         confirm.appendChild(el('p', { id: 'delete-project-warning', 'class': 'warn' },
           'This deletes the project and all its transcripts and recordings, codes, tagged passages and stretches of time, memos, and AI log from marginQDA. This cannot be undone.'));
-        confirm.appendChild(el('p', { id: 'delete-project-limits' }, 'It does not securely erase the disk, so traces may stay on this computer or in its backups. It does not delete original files or project files you saved. If your IRB has rules for destroying data, follow those too.'));
+        confirm.appendChild(el('p', { id: 'delete-project-limits' }, 'Traces may stay on this computer or in its backups. Original files and project files you saved are not deleted. If your IRB has rules for destroying data, follow those too.'));
         if (p.share) confirm.appendChild(el('p', { id: 'delete-project-shared', 'class': 'warn' }, 'You sent numbers from this project\'s AI log to the study, and deleting the project does not delete them there. To have them deleted, choose No, open the project, then the AI log, and ask there. Or copy your share code first: ' + p.share.code));
-        confirm.appendChild(el('p', { 'class': 'hint' }, 'If you need a copy, choose No, then open the project and use Save project as a file first.'));
+        confirm.appendChild(el('p', { 'class': 'hint' }, 'To keep a copy, choose No, and save the project as a file first.'));
         var deleteRow = el('div', { 'class': 'row' });
         var yesDelete = el('button', { type: 'button', id: 'delete-project-yes', 'class': 'danger' }, 'Yes, delete this project');
         var noDelete = el('button', { type: 'button', id: 'delete-project-no', 'class': 'plain' }, 'No, keep this project');
@@ -432,8 +432,6 @@
     }
     return projects;
   }
-
-  $name.setAttribute('data-base-describedby', 'new-hint');
 
   $form.addEventListener('submit', function (ev) {
     ev.preventDefault();
@@ -754,7 +752,7 @@
     var removed = false, preferenceFailed = false;
     wiping = true;
     sayAt($removeAllMsg, 'Removing all marginQDA data. If this does not finish, close every other marginQDA tab.');
-    var wasWriting = transcriber.running();
+    var wasWriting = transcriber.writing();
     transcriber.stop('All marginQDA data is being removed, so writing out the recording stopped. Nothing was added.');
     ai.stopAll();
     guarded(async function () {
@@ -765,7 +763,7 @@
       try {
         window.localStorage.removeItem(SIZE_KEY);
         window.localStorage.removeItem('margin-qda-speed');
-        window.MarginLook.forget();
+        window.localStorage.removeItem('margin-qda-look');   // left by an older version, which had a dark look
       } catch (e) { preferenceFailed = true; }
       var modelsLeft = false;
       try {
@@ -923,7 +921,7 @@
   function drawProjectMemo(project) {
     $memoHolder.textContent = '';
     memoBoxP = memoBox({ id: 'pmemo', key: 'project:' + project.id, label: 'Memo for this project', value: project.memo || '',
-      hint: 'Write about the whole study: your questions, plans and thoughts.', saveLabel: 'Save memo for this project',
+      hint: 'Your questions, plans and thoughts about the study.', saveLabel: 'Save memo for this project',
       onSave: saveProjectMemo });
     $memoHolder.appendChild(memoBoxP.root);
   }
@@ -1570,7 +1568,6 @@
       $warn.textContent = TEMP_WARN;
       $warn.hidden = false;
       document.querySelector('.keep').hidden = true;
-      document.getElementById('foot-kept').hidden = true;
       history.replaceState(null, '', location.pathname + location.search);
       await showHome(false);
       say('Projects will not be kept.', 'error');

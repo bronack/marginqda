@@ -20,7 +20,6 @@ async function e2eSuggest(browser, url, label, origin, external, isLocal) {
   const HOSTS = /^(https:\/\/api\.anthropic\.com|http:\/\/localhost:11434)\//;
   async function start(o = {}) {
     const ctx = await browser.newContext({ viewport: o.viewport || { width: 1280, height: 850 }, colorScheme: o.dark ? 'dark' : 'light' });
-    if (o.dark) await ctx.addInitScript(() => { if (window === top) localStorage.setItem('margin-qda-look', 'dark'); });   // dark is a choice now
     ctx.on('request', r => { const u = r.url(); if (!isLocal(u, origin) && !HOSTS.test(u)) external.push(u); });
     await ctx.route(HOSTS, async route => {
       const u = new URL(route.request().url());
@@ -60,7 +59,7 @@ async function e2eSuggest(browser, url, label, origin, external, isLocal) {
 
   // ----- no AI yet: the settings open, and lead back to the transcript -----
   await see(page, '#sg-where', 'No AI is chosen');
-  await see(page, '#sg-need', 'a free program that runs AI on this computer');
+  await see(page, '#sg-need', 'Nothing leaves this computer.');
   assert.equal(await page.locator('#sg-need a').getAttribute('href'), 'https://ollama.com/download');
   assert.equal(await page.locator('#sg-file').isVisible(), false);
   await page.locator('#sg-need').scrollIntoViewIfNeeded(); await shot(page, 'need');

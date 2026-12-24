@@ -8,7 +8,7 @@
   // What to install: a strong model for 16 GB of memory or more, and a small one below that.
   var PULL = { id: 'gemma4:12b', words: 'Gemma 4, a free model made by Google (about 8 GB). It needs a computer with 16 GB of memory.' };
   var PULL_SMALL = { id: 'qwen3.5:4b', words: 'Qwen3.5 4B, a free model made by Alibaba (about 3.5 GB). It is small enough for most computers, but it makes more mistakes than a larger one.' };
-  var NONE = 'No AI is chosen, so marginQDA does not use any.';
+  var NONE = 'No AI is chosen.';
   var PAGE = 25;   // log entries drawn at a time
 
   function mb(bytes) { return Math.max(1, Math.round(bytes / 1e6)).toLocaleString('en-US') + ' MB'; }
@@ -73,7 +73,7 @@
       var words = client.placeProblem();
       if (!words) {
         var s = await client.settings(), v = A.provider(s.choice);
-        if (!v) words = 'No AI is chosen, so none is used in this project.';
+        if (!v) words = NONE;
         else if (v.place === 'computer') words = 'marginQDA uses ' + describe(v.id, s.models[v.id]) + '. Nothing leaves this computer.' + (A.canDo(v.id, 'codes') ? '' : ' It does not suggest codes.') + (A.canDo(v.id, 'ask') ? '' : ' It does not answer questions.') + (A.canDo(v.id, 'themes') ? '' : ' It does not suggest themes.');
         else words = p.aiAllowed && p.aiAllowed[v.id]
           ? 'You allowed ' + v.name + ' for this project. When you use AI here, words from this project go to ' + v.company + '.'
@@ -94,7 +94,7 @@
       text('ai-now-back', asking ? 'Return to ' + BACK[asking][0] : 'Return to the transcript');
       text('ai-back', reading ? 'Back to the transcript' : asking ? 'Back to ' + BACK[asking][0] : p ? 'Back to project' : 'Back to all projects');
       hide('ai-first', true); hide('ai-now-back', true);
-      text('ai-for', p ? 'This choice is for all your projects in this browser. Permission to send words away is asked for each project.' : 'This choice is for all your projects in this browser.');
+      text('ai-for', p ? 'This choice is for all your projects. marginQDA will ask you for each project before it sends words away.' : 'This choice is for all your projects.');
       var bad = client.placeProblem();
       hide('ai-place', !bad);
       text('ai-place', bad || '');
@@ -264,7 +264,7 @@
         text('ai-b-about', e.helper ? 'The AI model is already on this computer. marginQDA will test it with one short made-up sentence, not your project.' :
           'marginQDA will download an AI model once (' + mb(size) + ') and keep it in this browser. Then it will test it with one short made-up sentence, not your project. Keep this screen open until it is done.');
         hide('ai-b-from', !!e.helper);
-        text('ai-b-from', 'The model is Qwen3.5 2B, a free model made by Alibaba. The download comes from huggingface.co. Nothing about your project is sent. Hugging Face will see your internet address, as any website does.');
+        text('ai-b-from', 'The model is Qwen3.5 2B, a free model made by Alibaba. The download comes from huggingface.co. Nothing about your project is sent.');
       }
       return kind;
     }

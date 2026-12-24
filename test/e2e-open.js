@@ -44,8 +44,8 @@ module.exports = async function t08(browser, url, label, origin, external, isLoc
   await page.locator('#nav-export').click();
   await page.locator('#status', { hasText: 'Your memo on this project is not saved yet.' }).waitFor();
   await page.getByRole('heading', { name: 'Download a report or data files' }).waitFor();
-  await page.getByText('Markdown, JSON and CSV files also leave out the AI log; the Word report and AI methods appendix include it.').waitFor();
-  await page.getByText('If you paste a report into an AI, that company may receive the text.').waitFor();
+  await page.getByText('The Word report also has the AI log.').waitFor();
+  await page.getByText('Before you paste one into an AI, check that your research allows it.').waitFor();
 
   const buttons = {
     word: 'Download report (Word)',

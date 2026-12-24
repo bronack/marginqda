@@ -10,7 +10,7 @@
     function watch(w) { if (w) w.addEventListener('statechange', function () { if (w.state === 'installed' && r.active) say(NEW); }); }
     if (r.waiting && r.active) say(NEW);
     else sw.ready.then(function () {
-      function ready() { if (!r.waiting && p.textContent !== NEW) say('marginQDA now also opens without internet. This is not a backup of your work. AI from a company, and downloading a model, still need internet.'); }
+      function ready() { if (!r.waiting && p.textContent !== NEW) say('marginQDA now opens without internet.'); }
       if (sw.controller) ready(); else sw.addEventListener('controllerchange', ready, { once: true });
     });
     // A window can stay open for days, so ask for a new version now and then.

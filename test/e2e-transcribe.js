@@ -127,12 +127,69 @@ module.exports = async function t11(browser, url, label, origin, external, isLoc
     await page.locator('#tx-go').click();
   }
 
+  // ---------- a speech model on its own, from the start screen ----------
+  {
+    const c0 = await newContext({}), h = await openPage(c0), asked = net.asked.length;
+    const pick = h.getByLabel('Speech model', { exact: true }), get = h.locator('#models-download'), said = h.locator('#models-msg');
+    await h.locator('#models-get').waitFor();
+    const offered = await pick.locator('option').allTextContents();
+    assert.equal(offered.length, 4);
+    assert.deepEqual(offered.map(x => x.replace(/[\d,]+ MB/, 'n MB')), ['Tiny, n MB', 'Base, n MB', 'Small, n MB (recommended)', 'Turbo, n MB']);
+    assert.deepEqual([await pick.inputValue(), await get.textContent()], ['small', 'Download Small'], 'the recommended one is chosen');
+    assert.equal(net.asked.length, asked, 'nothing is downloaded until the button is chosen');
+    await shot(h, 'models-get');
+    await pick.selectOption('tiny');
+    assert.equal(await get.textContent(), 'Download Tiny');
+    // Cancel: nothing is kept, and the choice stays.
+    net.hold = true;
+    await get.focus(); await h.keyboard.press('Enter');
+    await bar(h).getByText(/ownload.* Tiny/).waitFor();
+    assert.ok(await isFocused(h, '#job-text'));
+    await get.click(); await said.getByText('A speech model is already downloading.').waitFor();
+    await h.locator('#job-cancel').click();
+    await bar(h).getByText('The download was stopped.').waitFor();
+    net.hold = false; net.held.splice(0).forEach(r => r.abort().catch(() => {}));
+    await h.locator('#job-close').click();
+    assert.equal((await stored(h, 'models')).length, 0);
+    assert.equal(await pick.inputValue(), 'tiny');
+    // Removing all data stops a download.
+    net.hold = true;
+    await get.click(); await bar(h).getByText(/ownload.* Tiny/).waitFor();
+    await h.locator('#remove-all').click(); await h.locator('#remove-all-yes').click();
+    await h.locator('#list-msg').getByText('All marginQDA data kept here was removed. Original files').waitFor();
+    await h.locator('#job').waitFor({ state: 'hidden' });
+    net.hold = false; net.held.splice(0).forEach(r => r.abort().catch(() => {}));
+    await h.locator('#models-get').waitFor();
+    // To the end: the model is in the list, and a recording uses it without another download.
+    await pick.selectOption('tiny'); await get.click();
+    await bar(h).getByText('Tiny is ready.').waitFor();
+    await h.locator('#models-list').getByText('Tiny').waitFor();
+    assert.equal(await h.locator('#models-get').isVisible(), false);
+    await h.locator('#job-close').click();
+    const after = net.asked.length;
+    await newProject(h, 'Ready', 20, 'ready.wav'); await openSetup(h);
+    await h.locator('#tx-m-tiny').check();
+    assert.equal(await h.locator('#tx-go').textContent(), 'Start transcribing');
+    await h.locator('#tx-go').click(); await ready(h, 'ready.wav');
+    assert.equal(net.asked.length, after, 'no second download');
+    await c0.close();
+    // Without a graphics chip, Turbo is not offered. Without room, the reason is there and nothing starts.
+    const c1 = await newContext({ noChip: true }); await c1.addInitScript(() => { navigator.storage.estimate = async () => ({ quota: 5e6, usage: 0 }); });
+    const n = await c1.newPage(); await n.goto(url); await n.locator('#models-get').waitFor();
+    assert.equal(await n.locator('#models-pick option').count(), 3);
+    await n.locator('#models-room').getByText('There is not enough room in this browser.').waitFor();
+    await n.locator('#models-download').click();
+    assert.equal(await n.locator('#job').isVisible(), false);
+    await c1.close();
+    net.asked.length = asked;
+  }
+
   // ---------- the set-up section, the download, the job ----------
   const ctx = await newContext({});
   const page = await openPage(ctx);
   assert.equal(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content'),
     "default-src 'self'; connect-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: blob:; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'");
-  await page.locator('#models-empty').waitFor();
+  await page.locator('#models-get').waitFor();
   await newProject(page, 'Voices', 60, 'talk.wav');
   assert.equal(await page.evaluate(() => !!window.MarginSpeechSources), false, 'the engine is not loaded until someone transcribes');
   const button = page.getByRole('button', { name: 'Transcribe on this computer' });
@@ -140,12 +197,12 @@ module.exports = async function t11(browser, url, label, origin, external, isLoc
   await page.keyboard.press('Enter');
   await page.locator('#tx-setup').waitFor({ state: 'visible' });
   assert.ok(await isFocused(page, '#tx-h'), 'focus on the set-up heading');
-  await page.getByText('marginQDA will write out the words on this computer. The recording is not sent anywhere.').waitFor();
-  await page.getByText('marginQDA does not mark who is speaking.').waitFor();
+  await page.getByText('The recording stays on this computer.').waitFor();
+  await page.getByText('it will not say who is speaking.').waitFor();
   await page.getByText('The download comes from huggingface.co. Nothing about your project is sent.').waitFor();
   for (const n of ['Tiny', 'Base', 'Small', 'Turbo']) assert.equal(await page.getByRole('radio', { name: n }).count(), 1, n);
   assert.equal(await page.getByRole('radio', { name: 'Small Recommended for this computer' }).isChecked(), true);
-  assert.ok((await page.locator('#tx-m-small-about').textContent()).includes('a guess until you have used it once'));
+  assert.ok((await page.locator('#tx-m-small-about').textContent()).includes('(a guess)'));
   assert.equal(await page.getByLabel('Language spoken in the recording').inputValue(), 'en');
   assert.match(await page.locator('#tx-go').textContent(), /^Download \d+ MB and transcribe$/);
   assert.ok(!/inference|webgpu|quantiz|token|\bGPU\b/i.test(await page.locator('#tx-setup').textContent()), 'plain words');
@@ -381,7 +438,7 @@ module.exports = async function t11(browser, url, label, origin, external, isLoc
   await page.locator('#list-msg').getByText('All marginQDA data kept here was removed.').waitFor();
   assert.ok(!(await databases(page)).includes('margin-qda-models'), 'the models database is deleted');
   assert.equal((await stored(page, 'files')).length, 0);
-  await page.locator('#models-empty').waitFor();
+  await page.locator('#models-get').waitFor();
   await page.getByLabel('Open a saved project file').setInputFiles({ name: 'voices.margin.json', mimeType: 'application/json', buffer: saved });
   await page.getByRole('button', { name: 'Open project', exact: true }).click();
   await page.getByRole('button', { name: 'Open project Voices' }).click();
@@ -459,7 +516,7 @@ module.exports = async function t11(browser, url, label, origin, external, isLoc
   await p.locator('#models-msg').getByText('Kept Tiny').waitFor();
   await p.locator('#models-list').getByRole('button', { name: /^Delete Tiny/ }).click();
   await p.getByRole('button', { name: 'Yes, delete it' }).click();
-  await p.locator('#models-empty').waitFor();
+  await p.locator('#models-get').waitFor();   // with no model left, one can be downloaded again
   assert.equal((await stored(p, 'pieces')).length, 0);
   // the recording is removed while it is being written out
   await p.getByRole('button', { name: 'Open project Stops' }).click();

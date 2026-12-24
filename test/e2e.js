@@ -47,7 +47,7 @@ async function t02(page, url, label, ctx) {
   const isFile = url.startsWith('file:');
   // plain words near the top
   await page.getByText('Organize and code your interview transcripts and recordings.').waitFor();
-  await page.getByText('kept in this browser, on this computer only').waitFor();
+  await page.getByText('Your work is kept only in this browser.').waitFor();
   assert.equal(await page.locator('#file-note').isVisible(), isFile, 'file:// note only on file://');
 
   // open a project by keyboard
@@ -325,7 +325,7 @@ async function t09(page, url, label) {
   const picker = page.getByLabel('Add a transcript (.txt, .docx or PDF)');
   const accept = await picker.getAttribute('accept');
   assert.ok(accept.includes('.txt') && accept.includes('.docx') && accept.includes('.pdf'));
-  await page.getByText('never sent anywhere').waitFor();
+  await page.getByText('Your files stay on this computer.').waitFor();
 
   // A real Word transcript: heading, paragraphs, an ampersand and a Shift+Enter line break.
   // Hold the reader briefly so the progress announcement can be checked before completion.
@@ -2255,7 +2255,7 @@ async function t06b(browser, url, label, origin, external) {
   await page.locator('#remove-all-confirm').waitFor({ state: 'visible' });
   assert.ok(await focused(page, '#remove-all-no'), 'full wipe focuses the safe choice');
   assert.ok(await inView(page, '#remove-all-confirm-h'), 'the whole question shows');
-  await page.locator('#remove-all-limits').getByText('It does not securely erase the disk').waitFor();
+  await page.locator('#remove-all-limits').getByText('Traces may stay on this computer or in its backups.').waitFor();
   await page.keyboard.press('Escape');
   await page.locator('#remove-all-msg').getByText('Cancelled. No marginQDA data was removed.').waitFor();
   assert.equal((await idbAll(page, 'projects')).length, 1, 'cancel leaves the project');

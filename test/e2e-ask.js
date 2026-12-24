@@ -16,7 +16,6 @@ async function e2eAsk(browser, url, label, origin, external, isLocal) {
   const HOSTS = /^http:\/\/localhost:11434\//;
   async function start(o = {}) {
     const ctx = await browser.newContext({ viewport: o.viewport || { width: 1280, height: 850 }, colorScheme: o.dark ? 'dark' : 'light' });
-    if (o.dark) await ctx.addInitScript(() => { if (window === top) localStorage.setItem('margin-qda-look', 'dark'); });   // dark is a choice now
     ctx.on('request', r => { const u = r.url(); if (!isLocal(u, origin) && !HOSTS.test(u)) external.push(u); });
     await ctx.route(HOSTS, async route => {
       const u = new URL(route.request().url());
@@ -50,7 +49,7 @@ async function e2eAsk(browser, url, label, origin, external, isLocal) {
   const { ctx, page } = await start();
   await page.locator('#ai-project-ask').click();
   await focused(page, '#qa-h');
-  await see(page, '#qa-empty', 'There is nothing to ask about yet.');
+  await see(page, '#qa-empty', 'Add a transcript to this project first.');
   assert.equal(await page.locator('#qa-form').isVisible(), false);
   await page.locator('#qa-back').click();
   await add(page);

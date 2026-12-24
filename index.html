@@ -7,7 +7,6 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: blob:; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>marginQDA</title>
-<script src="look.js"></script>
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <!-- offline -->
@@ -19,13 +18,9 @@
   <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path class="bracket" d="M21 12h-9v40h9"/><path class="em" d="M27 46V27m0 7c0-9 13-9 13 0v12m0-12c0-9 13-9 13 0v12"/></svg>
   <h1>marginQDA</h1>
   <p class="tagline">Organize and code your interview transcripts and recordings.</p>
-  <p class="keep">Your projects, transcripts and recordings are kept in this browser, on this computer only.
-    If you clear your browser data, or use a different browser, they will not be there.
-    Use Save project as a file to keep a copy that you can open again.</p>
+  <p class="keep">Your work is kept only in this browser. If you clear your browser data, it will be deleted. Save each project as a file to keep a copy.</p>
   <p id="offline-note" class="keep" role="status" hidden></p>
-  <p id="file-note" class="note" hidden>You opened marginQDA as a file on your computer. Your browser shares
-    storage between all pages opened this way, so another page opened the same way could read or change your projects.
-    Opening marginQDA from a web address, such as the hosted site or a local server, is safer for interview data.</p>
+  <p id="file-note" class="note" hidden>You opened marginQDA as a file. Other pages opened as files could read your projects. The website is safer for interview data.</p>
 </header>
 <button type="button" id="menu-btn" aria-expanded="false" aria-controls="nav bar">Menu</button>
 <nav id="nav" aria-label="Project">
@@ -58,18 +53,15 @@
 <aside id="left-foot" aria-label="Help and settings">
   <section aria-labelledby="ai-home-h">
       <h2 id="ai-home-h" class="sr">AI help</h2>
-      <p id="ai-home-now">No AI is chosen, so marginQDA does not use any.</p>
+      <p id="ai-home-now">No AI is chosen.</p>
       <button type="button" id="ai-home-open" class="plain">AI settings</button>
     </section>
-  <p><a href="howto.html" target="_blank" rel="noopener">How to use marginQDA (opens a new tab)</a></p>
-  <p><a href="license.html" target="_blank" rel="noopener">License and source code (opens a new tab)</a></p>
-  <p id="look"><label for="look-pick">Appearance</label>
-    <select id="look-pick"><option value="light">Light</option><option value="dark">Dark</option><option value="match">Match my computer</option></select></p>
+  <p><a href="howto.html" target="_blank" rel="noopener">How to use marginQDA<span class="sr"> (opens a new tab)</span></a></p>
 </aside>
 </div>
 <div id="col">
 <section id="job" class="jobbar" aria-labelledby="job-h" hidden>
-  <h2 id="job-h" class="sr">Writing out a recording</h2>
+  <h2 id="job-h" class="sr">Progress</h2>
   <p id="job-text" tabindex="-1"></p>
   <progress id="job-progress" max="1000" value="0" aria-labelledby="job-text"></progress>
   <textarea id="job-words" rows="4" readonly aria-label="The words of the transcript" hidden></textarea>
@@ -124,8 +116,7 @@
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><h2 id="new-h">New project</h2>
       <form id="new-form" novalidate>
         <label for="new-name">Project name</label>
-        <input id="new-name" type="text" autocomplete="off" aria-describedby="new-hint">
-        <p id="new-hint" class="hint">For example, "Interviews with teachers".</p>
+        <input id="new-name" type="text" autocomplete="off">
         <button type="submit" id="new-btn">Create project</button>
       </form>
     </section>
@@ -133,11 +124,11 @@
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 3h10v10H3z"/></svg><h2 id="open-file-h">Open a project file</h2>
       <label for="project-file">Open a saved project file</label>
       <input id="project-file" class="filepick" type="file" accept=".json,application/json" aria-describedby="project-file-hint">
-      <p id="project-file-hint" class="hint">Choose a file you made with Save project as a file. Its name ends in .margin.json. You can review the project before anything changes. Opening a file always adds a new project. It never replaces a project already here.</p>
+      <p id="project-file-hint" class="hint">The name ends in .margin.json. It opens as a new project.</p>
     </section>
     <section aria-labelledby="start-h">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13v16H7a2 2 0 01-2-2zM5 18a2 2 0 012-2h11"/></svg><h2 id="start-h">Practice project</h2>
-      <p class="hint">Try marginQDA with two short interviews. They are made up.</p>
+      <p class="hint">Two short, made-up interviews.</p>
       <button type="button" id="sample-open" class="plain">Add the practice project</button>
       <p id="sample-err" class="err" role="alert" hidden></p>
     </section>
@@ -145,7 +136,6 @@
       <div id="project-open-confirm" class="panel" role="group" aria-labelledby="project-open-h" hidden>
         <h3 id="project-open-h" tabindex="-1">Open this project?</h3>
         <p id="project-open-summary"></p>
-        <p class="hint">The project and all its work will be added to this browser as a new project. Nothing already here will be replaced.</p>
         <div class="row">
           <button type="button" id="project-open-yes">Open project</button>
           <button type="button" id="project-open-cancel" class="plain">Cancel</button>
@@ -153,28 +143,36 @@
       </div>
     <section aria-labelledby="list-h">
       <h2 id="list-h" tabindex="-1">Your projects</h2>
-      <p id="empty" hidden>You have no projects yet. Type a name above to make your first one.</p>
+      <p id="empty" hidden>You have no projects yet.</p>
       <p id="list-msg" class="homemsg" aria-live="polite" tabindex="-1"></p>
       <ul id="list"></ul>
     </section>
     <section aria-labelledby="models-h">
       <h2 id="models-h" tabindex="-1">Speech models</h2>
-      <p class="hint">A speech model lets marginQDA write out the words in a recording on this computer. It is downloaded once, only when you ask for it.</p>
-      <p id="models-empty">There are no speech models on this computer.</p>
+      <div id="models-get" hidden>
+        <p class="hint">With a speech model, you can turn recordings into transcripts on this computer. It will download once, when you ask.</p>
+        <label for="models-pick">Speech model</label>
+        <div class="inline">
+          <select id="models-pick" aria-describedby="models-about models-room"></select>
+          <button type="button" id="models-download"></button>
+        </div>
+        <p id="models-about" class="hint"></p>
+        <p id="models-room" class="err" hidden></p>
+      </div>
       <ul id="models-list"></ul>
       <p id="models-msg" class="homemsg" aria-live="polite" tabindex="-1"></p>
     </section>
     <section aria-labelledby="remove-all-h">
       <h2 id="remove-all-h">Remove all marginQDA data</h2>
-      <p id="remove-all-hint" class="hint">Use this at the end of a study, when you no longer need the data in marginQDA. It deletes every project listed here and all the work in them, any speech models and built-in AI model, your AI settings, and any AI key kept here. It cannot be undone.</p>
-      <p class="hint">marginQDA keeps separate data in each browser, and for each place you open it from (a website, or a copy on your computer). If you used more than one, do this in each.</p>
+      <p id="remove-all-hint" class="hint">This deletes every project, model and AI setting in this browser. It cannot be undone.</p>
+      <p class="hint">If you used marginQDA in another browser, do this there too.</p>
       <button type="button" id="remove-all" class="plain" aria-describedby="remove-all-hint">Remove all marginQDA data from this browser</button>
       <div id="remove-all-confirm" class="panel" role="group" aria-labelledby="remove-all-confirm-h" aria-describedby="remove-all-warning remove-all-limits remove-all-shared" hidden>
         <h3 id="remove-all-confirm-h">Are you sure you want to remove all marginQDA data?</h3>
-        <p id="remove-all-warning" class="warn">This deletes every project listed on this page, with all its transcripts and recordings, codes, tagged passages and stretches of time, and memos. It also deletes the AI log of every project, your AI settings, any AI key kept here, and the speech models and AI model downloaded to this browser. This cannot be undone.</p>
-        <p id="remove-all-limits">It does not securely erase the disk, so traces may stay on this computer or in its backups. It does not delete original files or project files you saved. If your IRB has rules for destroying data, follow those too.</p>
+        <p id="remove-all-warning" class="warn">This deletes every project in this browser, with its transcripts, recordings, codes, memos and AI log. It also deletes your AI settings, any AI key, and the speech models and AI model. This cannot be undone.</p>
+        <p id="remove-all-limits">Traces may stay on this computer or in its backups. Original files and project files you saved are not deleted. If your IRB has rules for destroying data, follow those too.</p>
         <p id="remove-all-shared" class="warn" hidden></p>
-        <p class="hint">If you need to keep a copy, choose No, then open each project and use Save project as a file first.</p>
+        <p class="hint">To keep a copy, choose No, and save each project as a file first.</p>
         <div class="row">
           <button type="button" id="remove-all-yes" class="danger">Yes, remove all marginQDA data</button>
           <button type="button" id="remove-all-no" class="plain">No, keep my data</button>
@@ -193,7 +191,7 @@
         <span id="undo-text"></span>
         <button type="button" id="undo-btn">Undo</button>
       </div>
-      <p id="files-empty" hidden>This project has no transcripts yet. Use "Add a transcript" to choose one from your computer. Use "Add a recording" to choose audio or video.</p>
+      <p id="files-empty" hidden>This project has no transcripts yet.</p>
       <button type="button" id="fix-open" class="plain" hidden>Fix a word everywhere</button>
       <ul id="files"></ul>
     </section>
@@ -204,14 +202,14 @@
       <h3 id="add-h">Add a transcript</h3>
       <label for="file-in">Add a transcript (.txt, .docx or PDF)</label>
       <input id="file-in" class="filepick" type="file" accept=".txt,.docx,.pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf" multiple aria-describedby="file-hint file-msgs">
-      <p id="file-hint" class="hint">Choose one or more plain text, Word (.docx), or PDF files. They are read on this computer and never sent anywhere. Older .doc files must be saved as .docx first. Scanned PDFs need OCR (optical character recognition) first.</p>
+      <p id="file-hint" class="hint">Your files stay on this computer. Scanned PDFs need OCR (text recognition) first.</p>
       <div id="file-msgs"></div>
     </section>
     <section aria-labelledby="add-media-h">
       <h3 id="add-media-h">Add audio or video</h3>
       <label for="media-in">Add a recording</label>
       <input id="media-in" class="filepick" type="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.webm,.mp4,.m4v,.mov,.ogv" multiple aria-describedby="media-hint media-msgs">
-      <p id="media-hint" class="hint">Choose MP3, WAV, M4A, AAC, FLAC, OGG, WebM, MP4, M4V, MOV or OGV files. MP3 and MP4 are the safest choices. Some other files may not play in your browser, and those are not added. A copy of the recording is kept in this browser, on this computer. It is not sent to anyone. Save project as a file can hold about 150 MB of recordings, so keep your original files too.</p>
+      <p id="media-hint" class="hint">MP3 and MP4 work best. Recordings stay on this computer.</p>
       <div id="media-msgs"></div>
     </section>
     <section aria-labelledby="ai-project-h">
@@ -233,28 +231,27 @@
     <h2 id="export-h" tabindex="-1">Save and export</h2>
     <section aria-labelledby="save-project-h">
       <h3 id="save-project-h" tabindex="-1">Save project as a file</h3>
-      <p id="save-project-hint" class="hint">This makes one file with the whole project: the project memo, the text of every transcript, original audio and video recordings, codes, tagged passages and stretches of time, memos, and the AI log. Use it as a backup, or to move the project to another browser or computer. The file holds the text of each transcript, not the original Word or PDF file. Memo text you have typed but not saved yet is left out, so save your memos first. A project file can hold about 150 MB of recordings. The file name is the project name.</p>
-      <p id="save-project-private"><strong>Keep the file somewhere private.</strong> It is not password-protected. If the project has recordings, their voices and faces can show who took part.</p>
-      <p class="hint">An AI key is never put in the file. Someone who opens the file has to allow AI for the project again.</p>
+      <p id="save-project-hint" class="hint">One file with the whole project, including the recordings and the AI log. Save your memos first. Use the file as a backup, or to move to another computer.</p>
+      <p id="save-project-private"><strong>Keep the file somewhere private.</strong> It has no password.</p>
       <button type="button" id="save-project" aria-describedby="save-project-hint save-project-private">Save project as a file</button>
       <p id="save-gone" class="note" hidden></p>
       <div id="save-light" hidden>
-        <p id="save-light-hint" class="hint">You can also save it without the recordings. The file is then small, and it has everything else: transcripts, codes, coded times, memos and the AI log. It says which recordings are missing. Use this if your recordings add up to more than about 150 MB. <strong>Keep your original recording files, unchanged.</strong> This file cannot bring them back, but you can add them to the project again later.</p>
+        <p id="save-light-hint" class="hint">You can also save it without the recordings, if they add up to more than about 150 MB. <strong>Keep your original recording files, unchanged.</strong> You can add them to the project again later.</p>
         <p id="save-light-names" class="hint"></p>
         <button type="button" id="save-light-go" class="plain" aria-describedby="save-light-hint save-light-names save-project-private">Save without the recordings</button>
       </div>
     </section>
     <section aria-labelledby="export-open-h">
       <h3 id="export-open-h" tabindex="-1">Download a report or data files</h3>
-      <p id="export-open-limits" class="hint"><strong>These are not backups.</strong> marginQDA cannot open them again. To keep or move your project, use Save project as a file. Memo text you have not saved yet and the recordings are left out. Markdown, JSON and CSV files also leave out the AI log; the Word report and AI methods appendix include it.</p>
-      <p id="export-open-private"><strong>Keep these files private.</strong> They are not password-protected. They have the names of your files, your project memo and what people said. The Word report and AI methods appendix also have the exact AI requests and responses and where they were sent. If you paste a report into an AI, that company may receive the text. Check that your research allows it first.</p>
+      <p id="export-open-limits" class="hint"><strong>These are not backups.</strong> marginQDA cannot open them again. Memos you have not saved are left out.</p>
+      <p id="export-open-private"><strong>Keep these files private.</strong> They have no password, and they hold what people said. Before you paste one into an AI, check that your research allows it.</p>
       <h4>Reports to read, or to paste into an AI</h4>
-      <p id="export-report-hint" class="hint">The reports have codes, tagged passages, memos and full transcripts. The Word report opens in Microsoft Word, LibreOffice Writer and other word processors, and ends with an AI methods appendix. Open the Markdown report with TextEdit on a Mac or Notepad on Windows. To send someone a page without the AI log, use Export a web page below.</p>
+      <p id="export-report-hint" class="hint">Your codes, tagged passages, memos and full transcripts. The Word report also has the AI log.</p>
       <div class="row">
         <button type="button" id="export-word" aria-describedby="export-report-hint export-open-limits export-open-private">Download report (Word)</button>
         <button type="button" id="export-markdown" class="plain" aria-describedby="export-report-hint export-open-limits export-open-private">Download report (Markdown)</button>
       </div>
-      <p id="export-ai-log-hint" class="hint">This is only the AI methods appendix, without the report. Use it to write about your methods. It records when AI was used, which model, exactly what it was shown, what it returned, where the material went, and every decision, including decisions you later undid. <strong>It can hold words from your interviews, and names.</strong> Take them out before you share it, publish it or attach it to a paper.</p>
+      <p id="export-ai-log-hint" class="hint">The AI log on its own, for writing about your methods. <strong>It can hold words from your interviews, and names.</strong> Take them out before you share it.</p>
       <p><button type="button" id="export-ai-log" class="plain" aria-describedby="export-ai-log-hint export-open-limits export-open-private">Download AI methods appendix (Word)</button></p>
       <div id="export-gone" class="panel" role="group" aria-labelledby="export-gone-h" hidden>
         <h4 id="export-gone-h" tabindex="-1" aria-describedby="export-gone-text">The AI log still has words of a removed transcript</h4>
@@ -266,7 +263,7 @@
         </div>
       </div>
       <h4 id="export-data-h" tabindex="-1">Data files for other programs</h4>
-      <p id="export-data-hint" class="hint">These files have your codes, tagged passages, coded times and memos, but not the full transcripts. CSV files open in a spreadsheet such as Excel. The JSON file has all three tables in one, for analysis programs.</p>
+      <p id="export-data-hint" class="hint">Your codes, passages, times and memos, without the full transcripts. CSV files open in a spreadsheet such as Excel.</p>
       <div class="row">
         <button type="button" id="export-codes" class="plain" aria-describedby="export-data-hint export-open-limits export-open-private">Download codes (CSV)</button>
         <button type="button" id="export-passages" class="plain" aria-describedby="export-data-hint export-open-limits export-open-private">Download passages (CSV)</button>
@@ -277,12 +274,8 @@
     </section>
     <section aria-labelledby="export-web-h">
       <h3 id="export-web-h" tabindex="-1">Export a web page</h3>
-      <p id="export-web-hint" class="hint">This makes one file for reading, not editing. Anyone can open it in a web browser, even with no internet. To share it, attach it to an email. The other person saves the file and then opens it.</p>
-      <ul class="keys hint">
-        <li>It has the project memo, transcripts, codes, tagged passages, coded times and memos.</li>
-        <li>It does not have the audio and video recordings, only their names. It leaves out the AI log, and memo text you have not saved yet.</li>
-      </ul>
-      <p id="export-web-private"><strong>Check it before you share it.</strong> It is not password-protected. File names, transcripts and memos may name the people in your study. The new file has the project's name, so rename it if that is private.</p>
+      <p id="export-web-hint" class="hint">One file that anyone can open and read in a web browser. It leaves out the recordings, the AI log and memos you have not saved.</p>
+      <p id="export-web-private"><strong>Check it before you share it.</strong> It has no password, and it may name the people in your study.</p>
       <button type="button" id="export-web" aria-describedby="export-web-hint export-web-private">Export a web page</button>
     </section>
     </div>
@@ -296,7 +289,7 @@
     <p id="ai-for" class="hint"></p>
     <p id="ai-place" class="warn" hidden></p>
     <div id="ai-body">
-      <p>AI can suggest codes for your transcripts, answer questions about them, and suggest themes. It makes mistakes, so you decide what to keep. marginQDA uses no AI until you choose one here, and you can change your choice at any time.</p>
+      <p>AI can suggest codes, answer questions and suggest themes. It makes mistakes, so you decide what to keep.</p>
       <section aria-labelledby="ai-now-h">
         <h3 id="ai-now-h" tabindex="-1">What marginQDA uses now</h3>
         <p id="ai-now"></p>
@@ -308,7 +301,7 @@
         <h3 id="ai-allow-h" tabindex="-1" aria-describedby="ai-allow-warn"></h3>
         <p id="ai-allow-warn" class="warn"></p>
         <p id="ai-allow-terms"></p>
-        <p>Before you allow this, check your consent form and your IRB approval. Do they say that words from your participants can be sent to an outside AI company? If you are not sure, ask your IRB first.</p>
+        <p>Do your consent form and your IRB approval say that words from your participants can be sent to an outside AI company? If you are not sure, ask your IRB first.</p>
         <div class="check"><input type="checkbox" id="ai-allow-yes" aria-describedby="ai-allow-err"><label for="ai-allow-yes">My consent form and my IRB approval allow this for this project.</label></div>
         <p id="ai-allow-err" class="err" role="alert" hidden></p>
         <div class="row">
@@ -322,7 +315,7 @@
       </section>
       <section aria-labelledby="ai-check-h">
         <h3 id="ai-check-h">Find an AI that fits this computer</h3>
-        <p id="ai-check-hint" class="hint">marginQDA looks at this computer's graphics chip and memory, and whether an AI program called Ollama is open. Nothing is sent anywhere. Your browser may ask if this page can look for programs on this computer. Choose Allow.</p>
+        <p id="ai-check-hint" class="hint">marginQDA will look at the graphics chip and memory, and for a program called Ollama. If your browser asks, choose Allow. Nothing is sent anywhere.</p>
         <button type="button" id="ai-check" aria-describedby="ai-check-hint">Check this computer</button>
         <p id="ai-check-msg" class="homemsg" role="status" aria-live="polite"></p>
       </section>
@@ -333,15 +326,15 @@
           <legend>Which AI do you want to use?</legend>
           <div class="model" id="ai-m-builtin" hidden>
             <div class="check"><input type="radio" name="ai-kind" id="ai-k-builtin" value="builtin" aria-describedby="ai-d-builtin"><label for="ai-k-builtin">Built-in AI</label><span class="tag" hidden>Recommended</span></div>
-            <p id="ai-d-builtin" class="hint">It runs inside this browser. Nothing leaves this computer, and it is free. It is not used for code suggestions or questions, because it got the meaning wrong too often in our tests.</p>
+            <p id="ai-d-builtin" class="hint">It runs in this browser, and it is free. It cannot suggest codes or answer questions.</p>
           </div>
           <div class="model">
             <div class="check"><input type="radio" name="ai-kind" id="ai-k-ollama" value="ollama" aria-describedby="ai-d-ollama"><label for="ai-k-ollama">Ollama</label><span class="tag" hidden>Recommended</span></div>
-            <p id="ai-d-ollama" class="hint">Ollama is a free program that runs AI on this computer. Nothing leaves this computer. You install it once, and it works best with 16 GB of memory or more.</p>
+            <p id="ai-d-ollama" class="hint">A free program that runs AI on this computer. Nothing leaves this computer. It works best with 16 GB of memory or more.</p>
           </div>
           <div class="model">
             <div class="check"><input type="radio" name="ai-kind" id="ai-k-key" value="key" aria-describedby="ai-d-key"><label for="ai-k-key">Your own key: Claude, ChatGPT or Gemini</label><span class="tag" hidden>Recommended</span></div>
-            <p id="ai-d-key" class="hint"><strong>Your words leave this computer.</strong> They go to Anthropic, OpenAI or Google. You need an account there, and you pay for what you use. These are the strongest AIs.</p>
+            <p id="ai-d-key" class="hint"><strong>Your words leave this computer.</strong> You need an account with Anthropic, OpenAI or Google, and you pay for what you use. These are the strongest AIs.</p>
           </div>
         </fieldset>
       </section>
@@ -373,7 +366,7 @@
         </details>
         <details id="ai-o-let">
           <summary>Let marginQDA use Ollama</summary>
-          <p>Ollama only answers websites you have allowed. These steps allow this one address, <strong id="ai-o-address"></strong>, and no other.</p>
+          <p>These steps allow this one address, <strong id="ai-o-address"></strong>, and no other.</p>
           <label for="ai-o-os">This computer is</label>
           <select id="ai-o-os"><option value="mac">A Mac</option><option value="windows">A Windows computer</option><option value="linux">A Linux computer</option></select>
           <ol id="ai-o-steps" class="steps"></ol>
@@ -383,7 +376,7 @@
           <select id="ai-o-model" aria-describedby="ai-o-model-hint"></select>
           <p id="ai-o-model-hint" class="hint"></p>
         </div>
-        <p class="hint">The test sends one short made-up sentence, not your project. When it works, marginQDA will use Ollama.</p>
+        <p class="hint">The test sends one short made-up sentence, not your project.</p>
         <p id="ai-o-err" class="err" role="alert" hidden></p>
         <p id="ai-o-msg" class="hint" role="status" aria-live="polite"></p>
         <div class="row">
@@ -393,7 +386,7 @@
       </section>
       <section id="ai-p-key" class="panel" aria-labelledby="ai-c-h" hidden>
         <h3 id="ai-c-h">Use your own key</h3>
-        <p class="warn">With this choice, words from your transcripts will leave this computer. marginQDA asks you again for each project before it sends anything.</p>
+        <p class="warn">Words from your transcripts will leave this computer. marginQDA will ask you for each project first.</p>
         <fieldset>
           <legend>Which company?</legend>
           <div class="check"><input type="radio" name="ai-cloud" id="ai-c-claude" value="claude"><label for="ai-c-claude">Claude, from Anthropic</label></div>
@@ -402,20 +395,20 @@
         </fieldset>
         <div id="ai-c-rest" hidden>
           <p id="ai-c-terms" class="note"></p>
-          <p>A key is like a password that lets marginQDA use your account. Get one at <a id="ai-c-link" target="_blank" rel="noopener noreferrer"></a>. Make a new key only for marginQDA, and set a low monthly spending limit there. Then a mistake cannot cost much, and you can delete the key when your study ends.</p>
+          <p>A key lets marginQDA use your account. Get one at <a id="ai-c-link" target="_blank" rel="noopener noreferrer"></a>, and set a low monthly spending limit there.</p>
           <p id="ai-c-has" hidden></p>
           <button type="button" id="ai-c-forget" class="plain" hidden>Forget this key</button>
           <label for="ai-c-key" id="ai-c-keylabel">Key</label>
           <input id="ai-c-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="ai-c-keyhint ai-c-err">
-          <p id="ai-c-keyhint" class="hint">marginQDA forgets the key when you close or reload this page, unless you tick the box below. It is sent only to the company you chose.</p>
+          <p id="ai-c-keyhint" class="hint">The key goes only to the company you chose. marginQDA will forget it when you close or reload this page, unless you tick the box below.</p>
           <div class="check"><input type="checkbox" id="ai-c-keep" aria-describedby="ai-c-keephint"><label for="ai-c-keep">Remember the key in this browser</label></div>
-          <p id="ai-c-keephint" class="hint">Tick this only on a computer that nobody else uses. Anyone who can use this browser could use your key.</p>
+          <p id="ai-c-keephint" class="hint">Tick this only on a computer that nobody else uses.</p>
           <div id="ai-c-paidrow" class="check" hidden><input type="checkbox" id="ai-c-paid" aria-describedby="ai-c-err"><label for="ai-c-paid">My key is from a paid plan, not a free one.</label></div>
           <div id="ai-c-pick" hidden>
             <label for="ai-c-model">Model</label>
             <select id="ai-c-model"></select>
           </div>
-          <p class="hint">The test asks the company which models your key can use. It sends none of your words and costs nothing.</p>
+          <p class="hint">The test sends none of your words and costs nothing.</p>
           <p id="ai-c-err" class="err" role="alert" hidden></p>
           <p id="ai-c-msg" class="hint" role="status" aria-live="polite"></p>
           <div class="row">
@@ -430,12 +423,12 @@
   <div id="ailog" hidden>
     <p><button type="button" id="ailog-back" class="plain">Back to project</button></p>
     <h2 id="ailog-h" tabindex="-1">AI log</h2>
-    <p>This is a record of everything this project has sent to an AI, what came back, and what you decided about each suggestion. Questions you asked are here too. You can use it when you write about your methods. It is saved with the project, and it is deleted when you delete the project. Connection tests are not listed, because they send none of your words.</p>
-    <p id="ailog-empty" hidden>The log is empty. No AI has been used in this project.</p>
+    <p>Everything this project sent to an AI, what came back, and what you decided.</p>
+    <p id="ailog-empty" hidden>The log is empty.</p>
     <p id="ailog-msg" class="codemsg" role="status" aria-live="polite"></p>
     <section id="ailog-gone" aria-labelledby="ailog-gone-h" hidden>
       <h3 id="ailog-gone-h">Words from removed transcripts</h3>
-      <p>You removed a transcript, but this log still has words from it. If the person withdrew from your study, clear them here. When it was, which AI, and what you decided will stay.</p>
+      <p>This log still has words from a transcript you removed. If the person withdrew from your study, clear them here.</p>
       <ul id="ailog-gone-list"></ul>
     </section>
     <section id="share" aria-labelledby="share-h" hidden>
@@ -473,27 +466,27 @@
   <div id="ask" hidden>
     <p><button type="button" id="qa-back" class="plain">Back to project</button></p>
     <h2 id="qa-h" tabindex="-1">Ask your data</h2>
-    <p>Ask a question about your transcripts. The AI reads them, finds passages, and writes a short answer from those passages. Every sentence points to its passages, so you can check it. The AI can miss passages and can misread them.</p>
+    <p>The AI will answer from your transcripts and point to the passages it used. It can miss or misread passages, so check them.</p>
     <p id="qa-where" class="hint"></p>
-    <p id="qa-empty" class="note" hidden>There is nothing to ask about yet. Go back to the project and add a transcript first.</p>
+    <p id="qa-empty" class="note" hidden>Add a transcript to this project first.</p>
     <p id="qa-err" class="err" role="alert" hidden></p>
     <div id="qa-need" hidden>
       <p>To ask questions, you need one of these:</p>
       <ul class="bullets">
-        <li><strong>Ollama</strong>, a free program that runs AI on this computer. Nothing leaves this computer. It works best with 16 GB of memory or more.</li>
-        <li><strong>Your own key</strong> for Claude, ChatGPT or Gemini. You pay that company for what you use, and your words go there.</li>
+        <li><strong>Ollama</strong>, a free program. Nothing leaves this computer.</li>
+        <li><strong>Your own key</strong> for Claude, ChatGPT or Gemini. You pay that company, and your words go there.</li>
       </ul>
       <button type="button" id="qa-setup">Set up Ollama or a key</button>
     </div>
     <form id="qa-form" novalidate hidden>
       <label for="qa-q">Your question</label>
-      <p id="qa-q-hint" class="hint">Ask one thing at a time. For example: Where do people talk about cost?</p>
+      <p id="qa-q-hint" class="hint">For example: Where do people talk about cost?</p>
       <textarea id="qa-q" rows="2" aria-describedby="qa-q-hint" data-base-describedby="qa-q-hint"></textarea>
       <fieldset id="qa-which" hidden>
         <legend>Which transcripts should the AI read?</legend>
         <div id="qa-files"></div>
       </fieldset>
-      <p class="hint">A long interview often takes 3 to 5 minutes, and longer on a slow computer. Stay on this screen until it is done.</p>
+      <p class="hint">A long interview can take 3 to 5 minutes or more. Stay on this screen until it is done.</p>
       <button type="submit" id="qa-go">Ask</button>
       <div id="qa-work" hidden>
         <p id="qa-step" role="status" aria-live="polite"></p>
@@ -507,7 +500,7 @@
       <h3 id="qa-r-h" tabindex="-1" aria-describedby="qa-note"></h3>
       <p id="qa-when" class="hint"></p>
       <div id="qa-lines"></div>
-      <p id="qa-check" class="hint">Choose a number to see the passage. The AI wrote this answer, so read the passages before you use it.</p>
+      <p id="qa-check" class="hint">Choose a number to see the passage.</p>
       <p id="qa-note"></p>
       <h4 id="qa-p-h"></h4>
       <ul id="qa-passages"></ul>
@@ -521,7 +514,7 @@
       <button type="button" id="qa-more" class="plain" hidden>Show older questions</button>
       <details id="qa-off" hidden>
         <summary id="qa-off-sum"></summary>
-        <p class="hint">Nothing was deleted. The AI log still has these. To open one again, put it back in the list.</p>
+        <p class="hint">To open one again, put it back in the list.</p>
         <ul id="qa-off-list"></ul>
       </details>
     </section>
@@ -530,10 +523,9 @@
   <div id="words" hidden>
     <p><button type="button" id="fw-back" class="plain">Back to project</button></p>
     <h2 id="fw-h" tabindex="-1">Fix a word everywhere</h2>
-    <p>Correct a word or a name that is spelled wrong in many places. You see every match first, and you choose which ones to change. Codes and memos stay on the same words.</p>
-    <p class="hint">Only the words of your transcripts change. The names of files and codes, and what you wrote in memos, stay as they are.</p>
+    <p>Correct a word or a name in many places. You will see every match first, and you choose which ones to change.</p>
     <p id="fw-err" class="err" role="alert" hidden></p>
-    <p id="fw-empty" class="note" hidden>There is no transcript in this project yet. Go back to the project and add one first.</p>
+    <p id="fw-empty" class="note" hidden>Add a transcript to this project first.</p>
     <p id="fw-msg" class="codemsg" role="status" aria-live="polite"></p>
     <div id="fw-undo" class="undo" hidden>
       <span id="fw-undo-text"></span>
@@ -541,7 +533,7 @@
     </div>
     <form id="fw-form" novalidate hidden>
       <label for="fw-find">Wrong spellings to find</label>
-      <p id="fw-find-hint" class="hint">Type one on each line. marginQDA finds whole words, with or without capital letters. Add each form separately, such as a plural.</p>
+      <p id="fw-find-hint" class="hint">Type one on each line. Only whole words are found, so add plurals too.</p>
       <textarea id="fw-find" rows="8" aria-describedby="fw-find-hint" data-base-describedby="fw-find-hint" autocapitalize="off" spellcheck="false"></textarea>
       <label for="fw-now">Correct spelling</label>
       <input id="fw-now" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -567,27 +559,27 @@
   <div id="themes" hidden>
     <p><button type="button" id="th-back" class="plain">Back to project</button></p>
     <h2 id="th-h" tabindex="-1">Find themes</h2>
-    <p>A theme is an idea that runs through several of your codes. The AI reads your codes and the passages you tagged, and suggests which codes belong together. You decide about each theme. Nothing changes in your codes until you keep one.</p>
+    <p>The AI will read your codes and tagged passages, and suggest which codes belong together. Nothing changes until you keep a theme.</p>
     <p id="th-where" class="hint"></p>
-    <p id="th-empty" class="note" hidden>You need at least two codes with tagged passages first. Open a transcript, and tag passages with your codes.</p>
+    <p id="th-empty" class="note" hidden>You need at least two codes with tagged passages first.</p>
     <p id="th-err" class="err" role="alert" hidden></p>
     <div id="th-need" hidden>
       <p>To get themes, you need one of these:</p>
       <ul class="bullets">
-        <li><strong>Ollama</strong>, a free program that runs AI on this computer. Nothing leaves this computer. It works best with 16 GB of memory or more.</li>
-        <li><strong>Your own key</strong> for Claude, ChatGPT or Gemini. You pay that company for what you use, and your words go there.</li>
+        <li><strong>Ollama</strong>, a free program. Nothing leaves this computer.</li>
+        <li><strong>Your own key</strong> for Claude, ChatGPT or Gemini. You pay that company, and your words go there.</li>
       </ul>
       <button type="button" id="th-setup">Set up Ollama or a key</button>
     </div>
     <div id="th-ask" hidden>
       <p id="th-plan"></p>
-      <p id="th-again" class="hint" hidden>If you ask again, new themes take the place of the ones you did not keep. Themes you kept stay in your codes, and you can still undo them here.</p>
+      <p id="th-again" class="hint" hidden>If you ask again, new themes take the place of the ones you did not keep.</p>
       <button type="button" id="th-go" aria-describedby="th-plan">Suggest themes</button>
       <div id="th-work" hidden>
         <p id="th-step" role="status" aria-live="polite"></p>
         <progress id="th-bar" aria-label="The AI is working"></progress>
         <p id="th-time" class="hint"></p>
-        <p class="hint">This often takes about a minute, and longer on a slow computer. Stay on this screen until it is done.</p>
+        <p class="hint">This can take a minute or more. Stay on this screen until it is done.</p>
         <p><button type="button" id="th-stop" class="plain">Stop</button></p>
       </div>
     </div>
@@ -596,7 +588,7 @@
       <h3 id="th-r-h" tabindex="-1" aria-describedby="th-note th-wrong">Suggested themes</h3>
       <p id="th-when" class="hint"></p>
       <p id="th-note"></p>
-      <p id="th-wrong" class="hint">The AI can be wrong. Read the passages before you keep a theme.</p>
+      <p id="th-wrong" class="hint">Read the passages before you keep a theme.</p>
       <ul id="th-list"></ul>
     </section>
     <section id="th-before" aria-labelledby="th-b-h" hidden>
@@ -624,14 +616,13 @@
         <video id="video-player" controls controlslist="nodownload noremoteplayback" disableremoteplayback disablepictureinpicture playsinline preload="metadata" aria-label="Video recording"></video>
         <div id="media-gone" class="note" hidden>
           <h3 id="media-gone-h" tabindex="-1">This recording is not in the project</h3>
-          <p>The project was saved without its recordings. The coded times and memos are all here, and you can go on coding by typing times. To hear the recording, add its file.</p>
+          <p>The project was saved without its recordings. To hear this one, add its file.</p>
           <p id="media-gone-name"></p>
-          <p id="media-gone-hint" class="hint">Your computer may show a slightly different size. The name of the file does not matter.</p>
+          <p id="media-gone-hint" class="hint">The name of the file does not matter.</p>
           <label for="media-gone-in">Add the file of this recording</label>
           <input id="media-gone-in" class="filepick" type="file" aria-describedby="media-gone-name media-gone-hint" data-base-describedby="media-gone-name media-gone-hint" accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.webm,.mp4,.m4v,.mov,.ogv">
         </div>
         <p id="media-position" class="hint"></p>
-        <p id="media-note" class="hint">You code a recording by listening or watching. marginQDA can also write out the words, on this computer. It does not make captions.</p>
         <div id="tx-actions" class="row" hidden>
           <button type="button" id="tx-start">Transcribe on this computer</button>
           <button type="button" id="tx-open" hidden>Open the transcript</button>
@@ -639,17 +630,16 @@
         </div>
         <form id="tx-setup" class="panel" aria-labelledby="tx-h" novalidate hidden>
           <h3 id="tx-h" tabindex="-1">Transcribe on this computer</h3>
-          <p>marginQDA will write out the words on this computer. The recording is not sent anywhere.</p>
-          <p id="tx-second" class="note" hidden>This makes a second transcript. Your first one, with its corrections and codes, is kept.</p>
+          <p>The recording stays on this computer.</p>
+          <p id="tx-second" class="note" hidden>This makes a second transcript. Your first one is kept.</p>
           <fieldset>
             <legend>Speech model</legend>
-            <p class="hint">Not sure? Keep the recommended one.</p>
             <div id="tx-models"></div>
           </fieldset>
           <label for="tx-language">Language spoken in the recording</label>
           <select id="tx-language"></select>
-          <p class="hint">marginQDA does not mark who is speaking. Check the words before you use them: automatic transcripts have mistakes.</p>
-          <p id="tx-from" class="hint">The download comes from huggingface.co. Nothing about your project is sent. Hugging Face will see your internet address, as any website does.</p>
+          <p class="hint">The transcript will have mistakes, and it will not say who is speaking.</p>
+          <p id="tx-from" class="hint">The download comes from huggingface.co. Nothing about your project is sent. Hugging Face will see your internet address.</p>
           <p id="tx-room" class="err" hidden></p>
           <p id="tx-err" class="err" role="alert" hidden></p>
           <div class="row">
@@ -671,13 +661,13 @@
             <button type="button" id="play-pause" class="plain">Play</button>
             <button type="button" id="edit-line" class="plain">Edit this line</button>
           </div>
-          <p id="line-hint" class="hint">Choose the time beside a line to hear it. With the keyboard, Tab to a time, use the Up and Down arrow keys, and press E to correct that line.</p>
+          <p id="line-hint" class="hint">Choose the time beside a line to hear it. With the keyboard, Tab to a time, use Up and Down, and press E to correct that line.</p>
         </section>
         <section id="pick-area" aria-labelledby="pick-h">
           <h3 id="pick-h">Pick a passage</h3>
-          <p id="pick-help" class="hint">Drag across the text. Or Tab to the text or click it, then press the Up and Down arrow keys to move by sentence. Hold Shift to add sentences. Press Enter to tag. With a screen reader, you can use the buttons under All keys, and buttons for picking.</p>
+          <p id="pick-help" class="hint">Drag across the text. Or click the text, press Up and Down to move by sentence, hold Shift to add sentences, and press Enter to tag.</p>
           <div id="time-pick" hidden>
-            <p id="time-hint" class="hint">Type minutes and seconds with a colon, such as 1:30. A plain number, such as 45, means seconds.</p>
+            <p id="time-hint" class="hint">Type minutes and seconds, such as 1:30, or only seconds, such as 45.</p>
             <label for="time-start">Start time</label>
             <div class="inline">
               <input id="time-start" type="text" autocomplete="off" data-base-describedby="time-hint" aria-describedby="time-hint">
@@ -725,7 +715,7 @@
           <blockquote id="tag-quote"></blockquote>
           <fieldset aria-describedby="tag-err">
             <legend>Choose one or more codes</legend>
-            <p id="tag-empty" class="hint">You have no codes yet. Type a name below and choose Add code.</p>
+            <p id="tag-empty" class="hint">You have no codes yet. Type a name below.</p>
             <div id="tag-list"></div>
           </fieldset>
           <label for="tag-new">Or make a new code</label>
@@ -743,9 +733,9 @@
         </section>
         <section id="passage-panel" class="panel" role="dialog" aria-modal="false" aria-labelledby="passage-h" hidden>
           <h3 id="passage-h" tabindex="-1">This passage</h3>
-          <p id="pm-hint" class="hint">A passage has one memo, whatever codes it has. It is not saved until you choose Save memo. To remove it, empty the box and save.</p>
+          <p id="pm-hint" class="hint">To remove the memo, empty the box and save.</p>
           <div id="passage-memos"></div>
-          <p id="passage-nocodes" class="hint" hidden>This passage has no codes. Use Tag this passage to add one.</p>
+          <p id="passage-nocodes" class="hint" hidden>This passage has no codes.</p>
           <ul id="passage-list"></ul>
           <button type="button" id="passage-close" class="plain">Close</button>
         </section>
@@ -761,13 +751,13 @@
             <label for="ce-name">Code name</label>
             <input id="ce-name" type="text" autocomplete="off">
             <label for="ce-desc">Description</label>
-            <p id="ce-desc-hint" class="hint">What this code means, in your own words.</p>
+            <p id="ce-desc-hint" class="hint">What this code means.</p>
             <textarea id="ce-desc" rows="4" maxlength="2000" autocomplete="off" data-base-describedby="ce-desc-hint"></textarea>
             <label for="ce-ex">Example</label>
-            <p id="ce-ex-hint" class="hint">A short example of text that fits this code.</p>
+            <p id="ce-ex-hint" class="hint">Text that fits this code.</p>
             <textarea id="ce-ex" rows="3" maxlength="2000" autocomplete="off" data-base-describedby="ce-ex-hint"></textarea>
             <label for="ce-parent">Parent code</label>
-            <p id="ce-parent-hint" class="hint">Choose a parent to show this code under it in the codebook.</p>
+            <p id="ce-parent-hint" class="hint">This code will be listed under its parent.</p>
             <select id="ce-parent" data-base-describedby="ce-parent-hint"></select>
             <div class="row">
               <button type="submit" id="ce-save">Save details</button>
@@ -786,8 +776,8 @@
             </div>
             <p id="code-msg" class="hint" role="status" aria-live="polite"></p>
           </form>
-          <p id="code-empty" class="hint">Your codebook is empty. Type a name above and choose Add code. Then pick a passage in the text and choose Tag this passage.</p>
-          <p id="code-hint" class="hint" hidden>Choose a code name to see every passage tagged with it, in all transcripts.</p>
+          <p id="code-empty" class="hint">Your codebook is empty. Type a name above.</p>
+          <p id="code-hint" class="hint" hidden>Choose a code to see its passages.</p>
           <ul id="code-list" class="codes" aria-label="Codebook"></ul>
         </details>
         <section id="sg-area" aria-labelledby="sg-h" hidden>
@@ -800,7 +790,7 @@
             <p id="sg-kind" class="hint"></p>
             <blockquote id="sg-quote"></blockquote>
             <p id="sg-reason"><strong>Why: </strong><span id="sg-why"></span></p>
-            <p class="hint">Nothing is tagged until you accept it. The AI can be wrong.</p>
+            <p class="hint">Nothing is tagged until you accept it.</p>
             <p id="sg-live" class="sr" role="status" aria-live="polite"></p>
             <div id="sg-decide">
               <div class="row">
@@ -840,14 +830,13 @@
           </div>
           <button type="button" id="sg-again" class="plain" hidden></button>
           <p id="sg-where" class="hint"></p>
-          <p id="sg-sees" class="hint">The AI is given the words you ask about, and the names and descriptions of your codes.</p>
+          <p id="sg-sees" class="hint">The AI will get the words you ask about, and the names and descriptions of your codes.</p>
           <div id="sg-need" hidden>
             <p>To get code suggestions, you need one of these:</p>
             <ul class="bullets">
-              <li><strong>Ollama</strong>, a free program that runs AI on this computer. Nothing leaves this computer. You can get it at <a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">ollama.com/download</a>. marginQDA shows you the steps. It works best with 16 GB of memory or more.</li>
-              <li><strong>Your own key</strong> for Claude, ChatGPT or Gemini. A key is a code that lets marginQDA use your account with that company. You pay for what you use, and your words go there. A monthly plan, such as ChatGPT Plus or Claude Pro, usually does not cover it.</li>
+              <li><strong>Ollama</strong>, a free program from <a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">ollama.com/download</a>. Nothing leaves this computer.</li>
+              <li><strong>Your own key</strong> for Claude, ChatGPT or Gemini. You pay that company, and your words go there. A monthly plan, such as ChatGPT Plus or Claude Pro, usually does not cover it.</li>
             </ul>
-            <p>You can also code without AI. That is a good choice if your computer is small, or if your consent form does not let you send words out.</p>
             <button type="button" id="sg-setup" class="plain">Set up Ollama or a key</button>
           </div>
           <div id="sg-ask" class="row">
@@ -857,18 +846,18 @@
           <div id="sg-work" hidden>
             <p id="sg-step" role="status" aria-live="polite"></p>
             <progress id="sg-bar" max="1000" value="0" aria-label="How much of the transcript the AI has read"></progress>
-            <p class="hint">You can go on reading and tagging. If you leave this transcript or correct a line in it, the AI stops.</p>
+            <p class="hint">If you leave this transcript or correct a line in it, the AI will stop.</p>
             <button type="button" id="sg-stop" class="plain">Stop</button>
           </div>
         </section>
         <ul id="mark-key" class="hint keys">
-          <li>Shaded and underlined: tagged with a code. One underline means one code, two lines mean two codes, a wavy line means three or more.</li>
+          <li>Underlined: one code. Two lines: two codes. A wavy line: three or more.</li>
           <li>Dotted box: a memo and no code.</li>
-          <li>Pencil sign (&#9998;) after a passage: it has a memo.</li>
-          <li>Click marked text, or Tab to it and press Enter, to see its codes and memo.</li>
+          <li>Pencil (&#9998;): it has a memo.</li>
+          <li>Choose marked text to see its codes and memo.</li>
         </ul>
       </aside>
-      <p id="book-none" class="hint" hidden>Choose a code to see its passages here. Choose Edit details to change its name, its description or its place in the list.</p>
+      <p id="book-none" class="hint" hidden>Choose a code to see its passages here.</p>
       <article id="text" class="reading" tabindex="0" aria-label="Transcript text" aria-describedby="pick-help"></article>
       <form id="quick" novalidate>
         <label for="quick-name">Code to</label>
@@ -880,8 +869,7 @@
       </form>
       <section id="media-list" class="reading" aria-labelledby="media-codings-h" hidden>
         <h3 id="media-codings-h">Coded stretches of time</h3>
-        <p id="media-list-hint" class="hint">Play a stretch to hear or see it again. Choose View codes and memo to review them.</p>
-        <p id="media-codings-empty" class="hint">No stretches have been coded yet. Pick a start and end time, then choose Tag this stretch of time.</p>
+        <p id="media-codings-empty" class="hint">No stretches have been coded yet.</p>
         <ul id="media-codings"></ul>
       </section>
     </div>
@@ -894,7 +882,7 @@
     <div id="tip" class="tip" aria-hidden="true" hidden></div>
   </div>
 </main>
-<footer id="foot"><div id="status" role="status" aria-live="polite" aria-atomic="true"></div><div id="foot-say" aria-hidden="true"></div><p id="foot-kept">Projects are kept on this computer</p></footer>
+<footer id="foot"><div id="status" role="status" aria-live="polite" aria-atomic="true"></div><div id="foot-say" aria-hidden="true"></div><p><a href="license.html" target="_blank" rel="noopener">License and source code<span class="sr"> (opens a new tab)</span></a></p></footer>
 </div>
 <script src="transcript.js"></script>
 <script src="import.js"></script>

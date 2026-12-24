@@ -41,7 +41,7 @@ module.exports = async function t07(browser, url, label, origin, external, isLoc
   await source.getByRole('button', { name:'Open project Web study' }).click();
   await source.getByRole('heading', { name:'Web study', exact:true }).waitFor();
   await source.locator('#nav-export').click();
-  await source.getByText('It does not have the audio and video recordings, only their names.').waitFor();
+  await source.getByText('It leaves out the recordings, the AI log and memos you have not saved.').waitFor();
 
   const downloadWait = source.waitForEvent('download');
   await source.getByRole('button', { name:'Export a web page', exact:true }).focus();

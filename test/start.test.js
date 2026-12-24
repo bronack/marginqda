@@ -22,9 +22,7 @@ test('the how-to page has the same Ollama steps as marginQDA, for marginqda.com'
     const steps = A.ollamaSteps(name, 'https://marginqda.com');
     assert.deepEqual(items.map(x => plain(x)), steps.map(s => s.text + (s.copy || '')), name);
   }
-  const LOOK = '<script src="look.js"></script>';   // light or dark, as chosen in marginQDA. No other script
-  assert.equal(page.split(LOOK).length, 2);
-  assert.doesNotMatch(page.replace(LOOK, ''), /<script|style=|OLLAMA_ORIGINS=\*/);
+  assert.doesNotMatch(page, /<script|style=|OLLAMA_ORIGINS=\*/);
   for (const m of page.matchAll(/href="#([^"]+)"/g)) assert.ok(page.includes('id="' + m[1] + '"'), m[1]);
 });
 test('the product is called marginQDA everywhere', () => {

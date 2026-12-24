@@ -225,34 +225,34 @@ module.exports = async function e2eLayout(browser, url, label, origin, external,
   assert.equal(await page.locator('#ai-project-log').textContent(), 'AI log');
   await other.close();
 
-  // ----- light for everyone, also when the computer is set to dark. Dark, or what the computer does, is a choice that is remembered -----
+  // ----- light for everyone: also when the computer is set to dark, and for a person who chose Dark in an older version -----
   const dark = await browser.newContext({ viewport: { width: 1280, height: 850 }, colorScheme: 'dark' }), d = await dark.newPage();
-  const paper = p => p.evaluate(() => getComputedStyle(document.body).backgroundColor), WHITE = 'rgb(255, 255, 255)', BLACK = 'rgb(0, 0, 0)';
-  const paperIs = (p, c) => p.waitForFunction(c => getComputedStyle(document.body).backgroundColor === c, c);
-  await d.goto(url);
-  const look = d.getByLabel('Appearance');
-  assert.deepEqual([await paper(d), await look.inputValue()], [WHITE, 'light']);
-  await look.selectOption({ label: 'Dark' }); assert.equal(await paper(d), BLACK);
-  await d.reload(); assert.deepEqual([await paper(d), await look.inputValue()], [BLACK, 'dark'], 'remembered');
-  const d2 = await dark.newPage(); await d2.goto(new URL('howto.html', url).href); assert.equal(await paper(d2), BLACK, 'the how-to page looks the same');
-  await look.selectOption({ label: 'Match my computer' }); assert.equal(await paper(d), BLACK);
-  await d.emulateMedia({ colorScheme: 'light' }); await paperIs(d, WHITE);
-  await d.emulateMedia({ colorScheme: 'dark' }); await paperIs(d, BLACK);
-  await look.selectOption({ label: 'Light' }); assert.equal(await paper(d), WHITE); await paperIs(d2, WHITE);
+  const light = async p => assert.equal(await p.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(255, 255, 255)');
+  await d.goto(url); await d.evaluate(() => localStorage.setItem('margin-qda-look', 'dark')); await d.reload();
+  await light(d);
+  assert.equal(await d.getByText('Appearance').count(), 0);
+  for (const f of ['howto.html', 'license.html']) { const o = await dark.newPage(); await o.goto(new URL(f, url).href); await light(o); await o.close(); }
+  await d.locator('#remove-all').click(); await d.locator('#remove-all-yes').click();
+  await d.locator('#list-msg', { hasText: 'All marginQDA data kept here was removed.' }).waitFor();
+  assert.equal(await d.evaluate(() => localStorage.length), 0, 'the old choice is removed with everything else');
+
+  // ----- the line at the bottom: the license, on every screen, and nothing else until there is something to say -----
+  const license = d.locator('#foot').getByRole('link', { name: 'License and source code (opens a new tab)' });
+  const [opened2] = await Promise.all([dark.waitForEvent('page'), license.click()]);
+  await opened2.getByRole('heading', { level: 1, name: 'License and source code' }).waitFor(); await opened2.close();
+  assert.equal(await d.locator('a[href="license.html"]').count(), 1, 'only in the line at the bottom');
   await d.getByRole('button', { name: 'Add the practice project' }).click(); await d.locator('[id^=open-btn-]').first().click();
   await d.waitForFunction(() => document.activeElement.id === 'project-h');
-  await look.selectOption({ label: 'Dark' }); assert.equal(await paper(d), BLACK, 'also from inside a project');
-  await d.locator('#back-home').click(); await d.locator('#remove-all').click(); await d.locator('#remove-all-yes').click();
-  await d.locator('#list-msg', { hasText: 'All marginQDA data kept here was removed.' }).waitFor();
-  assert.deepEqual([await paper(d), await d.evaluate(() => localStorage.length)], [WHITE, 0], 'the choice is removed with everything else');
+  assert.ok(await license.isVisible());
+  assert.doesNotMatch(await d.locator('#foot').innerText(), /kept on this computer/);
+  await d.setViewportSize({ width: 320, height: 700 }); assert.ok(await license.isVisible());
   await dark.close();
 
-  // ----- a browser that keeps nothing: the line at the bottom does not say that it does -----
+  // ----- a browser that keeps nothing: the line at the bottom says so -----
   const p3 = await ctx.newPage();
   await p3.addInitScript(() => { Object.defineProperty(window, 'indexedDB', { get() { throw new Error('blocked'); } }); });
   await p3.goto(url);
   await p3.locator('#status', { hasText: 'Projects will not be kept.' }).waitFor();
-  assert.equal(await p3.locator('#foot-kept').isVisible(), false);
   await ctx.close();
   console.log('  T19 layout: start, panel, tools, codes without a transcript, bar for coding, narrow window', label);
 };

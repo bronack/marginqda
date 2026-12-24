@@ -52,7 +52,7 @@ async function e2eSite(browser) {
   const stop = () => { srv.closeAllConnections(); return new Promise(r => srv.close(r)); };
   const ctx = await browser.newContext(), page = await ctx.newPage(); page.setDefaultTimeout(20000);
   try {
-    await page.goto(at); await page.locator('#offline-note', { hasText: 'also opens without internet' }).waitFor();
+    await page.goto(at); await page.locator('#offline-note', { hasText: 'now opens without internet' }).waitFor();
     await stop();   // the very first visit already works without the server
     await page.getByRole('button', { name: 'Add the practice project' }).click(); await page.locator('#status', { hasText: 'The practice project is in your list' }).waitFor();
     await page.goto('about:blank');
@@ -69,7 +69,7 @@ async function e2eSite(browser) {
     assert.deepEqual(tried, { waiting: false, said: false }, 'half an upload is never used');
     fs.writeFileSync(css, next);
     await page.goto(at); await page.locator('#offline-note', { hasText: 'A new version of marginQDA is ready' }).waitFor();
-    await page.goto('about:blank'); await page.waitForTimeout(500); await page.goto(at); await page.locator('#offline-note', { hasText: 'also opens without internet' }).waitFor();
+    await page.goto('about:blank'); await page.waitForTimeout(500); await page.goto(at); await page.locator('#offline-note', { hasText: 'now opens without internet' }).waitFor();
     assert.deepEqual(await page.evaluate(() => caches.keys()), ['margin-1111222233334444'], 'the new version is used after closing, and the old one is gone');
     assert.equal(await page.locator('#list > li').count(), 2, 'the projects stay');
   } finally { await ctx.close(); await stop().catch(() => {}); fs.rmSync(tmp, { recursive: true, force: true }); }

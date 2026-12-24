@@ -422,10 +422,9 @@ const blocks = {
     await page.getByRole('button', { name: 'Play and code talk.wav' }).click();
     await page.locator('#tx-again').click();
     const setup = page.locator('#tx-setup');
-    await setup.getByText('This makes a second transcript. Your first one, with its corrections and codes, is kept.').waitFor();
-    await setup.getByText('Not sure? Keep the recommended one.').waitFor();
+    await setup.getByText('This makes a second transcript. Your first one is kept.').waitFor();
     await setup.getByText('Fairly quick, with fewer mistakes than Tiny.').waitFor();
-    await setup.getByText('Hugging Face will see your internet address, as any website does.').waitFor();
+    await setup.getByText('Hugging Face will see your internet address.').waitFor();
     assert.ok((await page.locator('#tx-m-tiny-about').textContent()).includes('Your 0:57 recording: less than a minute'));
     await page.locator('#tx-h').scrollIntoViewIfNeeded();
     await shot(page, 'setup-again-360');
