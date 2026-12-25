@@ -124,7 +124,7 @@ test('the inline runtime is valid JavaScript and an empty project has a complete
 });
 
 test('web-page names use the existing safe-name rules and an html extension', () => {
-  assert.equal(W.downloadName('  My / study: teachers  '), 'My - study- teachers.html');
+  assert.equal(W.downloadName('  My / study: teachers  '), 'My - study - teachers.html');
   assert.equal(W.downloadName('   '), 'marginQDA project.html');
   assert.equal(W.downloadName('name...'), 'name.html');
   assert.ok(Array.from(W.downloadName('😀'.repeat(100))).length <= 80 + '.html'.length);

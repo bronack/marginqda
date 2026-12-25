@@ -77,7 +77,7 @@ module.exports = async function e2eLayout(browser, url, label, origin, external,
   await page.locator('#coding-undo-btn').click();
   await see('#n-codes', '4');
   await at('code-name');
-  await page.getByRole('button', { name: 'See passages tagged with Help between neighbors' }).click();
+  await page.getByRole('button', { name: 'See passages coded with Help between neighbors' }).click();
   await at('code-passages-h');
   assert.equal(await shown('#book-none'), false);
   assert.ok((await box('#codebook')).r <= (await box('#code-passages-panel')).l, 'the passages open beside the codes');
@@ -90,14 +90,14 @@ module.exports = async function e2eLayout(browser, url, label, origin, external,
   await see('#code-list', 'Feeling at home');
   await page.locator('#ce-memo textarea').fill('Not saved yet.');
   await page.locator('#nav-files').click();
-  await see('#status', 'Your memo on a code is not saved yet. It is kept for now.');
+  await see('#page-msg', 'Your memo on a code is not saved yet. It is kept for now.');
   await page.locator('#nav-codes').click();
   await page.getByRole('button', { name: 'Edit details of Feeling at home' }).click();
   assert.equal(await page.locator('#ce-memo textarea').inputValue(), 'Not saved yet.', 'the memo was really kept');
   await page.locator('#ce-memo textarea').fill(''); await page.keyboard.press('Escape');
   await page.reload();   // the address of the codebook works on its own
   await see('#code-list', 'Feeling at home');
-  await page.getByRole('button', { name: 'See passages tagged with Help between neighbors' }).click();
+  await page.getByRole('button', { name: 'See passages coded with Help between neighbors' }).click();
   await page.locator('#code-passages-list button').first().click();
   await page.waitForFunction(() => document.activeElement.matches('mark.coded'));
   assert.deepEqual(await current(), ['nav-files']);
@@ -139,7 +139,7 @@ module.exports = async function e2eLayout(browser, url, label, origin, external,
   await page.locator('#quick-name').click(); await page.keyboard.press('Meta+a'); await page.keyboard.type('Early days');
   assert.equal(await page.evaluate(() => scrollY), y, 'the page stays where it is');
   await page.keyboard.press('Enter');
-  await seen('#foot-say', 'with Early days. This is a new code.');
+  await seen('#coding-msg', 'with Early days. This is a new code.');
   await see('#coding-msg', 'with Early days. This is a new code.');
   await at('quick-name');
   assert.equal(await page.locator('#quick-name').inputValue(), '');
@@ -148,17 +148,17 @@ module.exports = async function e2eLayout(browser, url, label, origin, external,
   assert.ok((await page.locator('#quick-codes option').evaluateAll(l => l.map(o => o.value))).includes('Early days'));
   await see('#n-codes', '5');
   await page.locator('#quick-undo').click();   // a mistyped name leaves no code behind
-  await seen('#foot-say', 'The tag and the new code "Early days" are removed.');
+  await seen('#coding-msg', 'The new code "Early days" is removed.');
   assert.deepEqual([(await inBook()).includes('Early days'), (await tagged()).length, await shown('#quick-undo')], [false, before, false]);
   await see('#n-codes', '4');
   await pick(0);
   await page.locator('#quick-name').fill('help between NEIGHBORS'); await page.keyboard.press('Enter');   // a code that is there, not a second one
-  await see('#foot-say', 'with Help between neighbors. You can');
-  await page.evaluate(() => getSelection().selectAllChildren(document.querySelector('#text p')));   // a click on tagged words opens their codes
-  await see('#pick-live', 'Already tagged: Help between neighbors');
+  await see('#coding-msg', 'with Help between neighbors. You can');
+  await page.evaluate(() => getSelection().selectAllChildren(document.querySelector('#text p')));   // a click on coded words opens their codes
+  await see('#pick-live', 'Already coded: Help between neighbors');
   await page.locator('#quick-name').fill('Help between neighbors'); await page.keyboard.press('Enter');
-  await see('#foot-say', 'already has Help between neighbors. Nothing was changed.');
-  // The transcript is gone in another tab: nothing is tagged, and the new code is not left behind.
+  await see('#coding-msg', 'already has Help between neighbors. Nothing was changed.');
+  // The transcript is gone in another tab: nothing is coded, and the new code is not left behind.
   await page.locator('#quick-name').fill('');
   await page.evaluate(() => getSelection().selectAllChildren(document.querySelectorAll('#text p')[1]));
   await see('#pick-live', 'Interviewer');
@@ -236,23 +236,56 @@ module.exports = async function e2eLayout(browser, url, label, origin, external,
   await d.locator('#list-msg', { hasText: 'All marginQDA data kept here was removed.' }).waitFor();
   assert.equal(await d.evaluate(() => localStorage.length), 0, 'the old choice is removed with everything else');
 
-  // ----- the line at the bottom: the license, on every screen, and nothing else until there is something to say -----
+  // ----- the line at the bottom: the license, on every screen, and nothing else -----
   const license = d.locator('#foot').getByRole('link', { name: 'License and source code (opens a new tab)' });
   const [opened2] = await Promise.all([dark.waitForEvent('page'), license.click()]);
   await opened2.getByRole('heading', { level: 1, name: 'License and source code' }).waitFor(); await opened2.close();
   assert.equal(await d.locator('a[href="license.html"]').count(), 1, 'only in the line at the bottom');
-  await d.getByRole('button', { name: 'Add the practice project' }).click(); await d.locator('[id^=open-btn-]').first().click();
+  const foot = async where => assert.equal(await d.locator('#foot').textContent(), 'License and source code (opens a new tab)', where);
+  await d.getByRole('button', { name: 'Add the practice project' }).click();
+  await d.locator('#status', { hasText: 'The practice project is in your list' }).waitFor(); await foot('a status message is not in the footer');
+  // Only a screen reader finds it: it is in the page, and takes no room on the screen.
+  assert.ok(await d.getByRole('status').first().evaluate(e => { const b = e.getBoundingClientRect(), c = getComputedStyle(e); return b.width <= 1 && b.height <= 1 && c.display !== 'none' && c.visibility === 'visible' && !e.closest('[aria-hidden=true]') && e.getAttribute('aria-live') === 'polite'; }));
+  await d.locator('[id^=open-btn-]').first().click();
   await d.waitForFunction(() => document.activeElement.id === 'project-h');
   assert.ok(await license.isVisible());
-  assert.doesNotMatch(await d.locator('#foot').innerText(), /kept on this computer/);
+  for (const [id, to] of [['nav-codes', 'reader-h'], ['nav-memo', 'pmemo-h'], ['nav-export', 'export-h']]) {
+    await d.locator('#' + id).click(); await d.waitForFunction(x => document.activeElement.id === x, to); await foot(id);
+  }
+  // What a person has to see is beside the button, in the window.
+  await d.locator('#save-project').click();
+  const saved = d.locator('#save-msg', { hasText: 'Download started' }); await saved.waitFor();
+  assert.ok(await saved.evaluate(e => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= document.getElementById('foot').getBoundingClientRect().top + 1; }));
+  await foot('a download');
+  await d.locator('#nav-files').click(); await d.waitForFunction(() => document.activeElement.id === 'project-h');
+  assert.equal(await d.locator('#save-msg').textContent(), '', 'an old message does not wait on its screen');
   await d.setViewportSize({ width: 320, height: 700 }); assert.ok(await license.isVisible());
+  // On a phone the message about a tag is off the screen, so the same words are in the bar for coding.
+  await d.locator('#files > li button').first().click(); await d.locator('#text p').first().waitFor();
+  await d.evaluate(() => { scrollTo(0, 0); getSelection().selectAllChildren(document.querySelectorAll('#text p')[1]); });
+  await d.locator('#quick-name').fill('On a phone'); await d.keyboard.press('Enter');
+  await d.locator('#coding-msg', { hasText: 'with On a phone.' }).waitFor();
+  const told = await d.evaluate(() => {
+    const at = id => { const b = document.getElementById(id).getBoundingClientRect(); return b.height > 0 && b.top >= 0 && b.bottom <= document.getElementById('foot').getBoundingClientRect().top + 1; };
+    return [at('coding-msg'), at('quick-msg'), at('page-msg')];
+  });
+  assert.equal(told.filter(Boolean).length, 1, 'the words are on the screen once: ' + told);
+  await d.locator('#quick-name').click();
+  assert.equal(await d.locator('#quick-msg').textContent(), '', 'it goes away with the next thing the person does');
+  await foot('a tag');
+  // A short screen: the footer is at the bottom of the window, not in the middle of it. The open menu has nothing over it.
+  await d.locator('#menu-btn').click();
+  assert.equal(await d.locator('#foot').evaluate(e => getComputedStyle(e).position), 'static');
+  await d.locator('#ai-project-log').click(); await d.waitForFunction(() => document.activeElement.id === 'ailog-h');
+  assert.ok(Math.abs(await d.locator('#foot').evaluate(e => e.getBoundingClientRect().bottom - innerHeight)) <= 1);
   await dark.close();
 
-  // ----- a browser that keeps nothing: the line at the bottom says so -----
+  // ----- a browser that keeps nothing: a screen reader hears it, and the box on top shows it -----
   const p3 = await ctx.newPage();
   await p3.addInitScript(() => { Object.defineProperty(window, 'indexedDB', { get() { throw new Error('blocked'); } }); });
   await p3.goto(url);
   await p3.locator('#status', { hasText: 'Projects will not be kept.' }).waitFor();
+  assert.ok(await p3.locator('#warn').isVisible());
   await ctx.close();
   console.log('  T19 layout: start, panel, tools, codes without a transcript, bar for coding, narrow window', label);
 };

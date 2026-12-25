@@ -29,7 +29,7 @@ Gardener A: The meetings. They are on Tuesday evenings, and I work on Tuesday ev
 Interviewer: What would you tell someone who is thinking about joining?
 
 Gardener A: Go on a Saturday morning, because that is when people are there. And do not wait three weeks like I did.`;
-const TWO = `This interview is made up too. Nothing in it is tagged yet, so you can try it yourself.
+const TWO = `This interview is made up too. Nothing in it is coded yet, so you can try it yourself.
 
 Interviewer: How long have you been part of the garden?
 
@@ -69,7 +69,7 @@ const TAGS = [
 (async () => {
   const s = S.createStore(S.memoryBackend()), must = r => { if (!r || r.error) throw new Error(r ? r.error : 'nothing came back'); return r; };
   const p = must(await s.create('Practice project: a community garden')).project.id;
-  must(await s.setProjectMemo(p, 'This is a practice project. Both interviews are made up.\n\nThe question: What helps people join a community garden, and what keeps them away?\n\nThe first interview has some tags already. The second one has none, so you can try it yourself. You can change or delete anything here.'));
+  must(await s.setProjectMemo(p, 'This is a practice project. Both interviews are made up.\n\nThe question: What helps people join a community garden, and what keeps them away?\n\nThe first interview is already coded. The second one is not, so you can try it yourself. You can change or delete anything here.'));
   const add = async (name, text) => must(await s.addFile(p, { name, text, words: T.countWords(text), bytes: Buffer.byteLength(text) })).file.id;
   const f = await add('Interview 1 (made up).txt', ONE); await add('Interview 2 (made up).txt', TWO);
   const ids = {};

@@ -120,7 +120,7 @@
       var wrong = !words ? 'Type a question first.' : Array.from(words).length > K.MAX_QUESTION ? 'That question is too long. Keep it under ' + K.MAX_QUESTION + ' letters.' : null;
       c.fieldError($('qa-q'), wrong);
       if (wrong) { $('qa-q').focus(); return; }
-      if (!picked.length) { problem('Tick at least one transcript to read.'); $('qa-f-0').focus(); return; }
+      if (!picked.length) { problem('Choose at least one transcript to read.'); $('qa-f-0').focus(); return; }
       var v = visit, p = project, j = job = { control: new AbortController(), from: Infinity, warned: false }, signal = j.control.signal;
       var ready = await c.ai().ready(p.id, null, 'ask').catch(function () { return false; });
       if (v !== visit || job !== j) return;

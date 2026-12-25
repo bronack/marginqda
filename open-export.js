@@ -184,7 +184,7 @@
     out.push('# ' + inline(p.name), '', 'marginQDA report.', '',
       'Exported: ' + model.exported_at, '', '## About this project', '',
       '- Transcripts: ' + s.transcript_count, '- Recordings: ' + s.recording_count,
-      '- Codes: ' + s.code_count, '- Tagged passages: ' + s.tagged_passage_count,
+      '- Codes: ' + s.code_count, '- Coded passages: ' + s.tagged_passage_count,
       '- Passages with a memo but no code: ' + (s.passage_count - s.tagged_passage_count),
       '- Memos in all: ' + s.memo_count, '',
       'Original audio and video files are not included. Their coded stretches and memos are listed by time. The AI log is not included.', '',
@@ -192,14 +192,14 @@
       '## Project memo', '', p.memo ? fenced(p.memo) : 'No project memo.', '', '## Codebook', '');
     if (!model.codes.length) out.push('No codes yet.', '');
     model.codes.forEach(function (code) {
-      out.push('### ' + inline(code.name), '', '- Tagged passages: ' + code.passage_count,
+      out.push('### ' + inline(code.name), '', '- Coded passages: ' + code.passage_count,
         '- Parent code: ' + (code.parent_name ? inline(code.parent_name) : 'None'), '');
       if (code.description) out.push('Description:', '', fenced(code.description), '');
       if (code.example) out.push('Example:', '', fenced(code.example), '');
       if (code.memo) out.push('Code memo:', '', fenced(code.memo), '');
     });
-    out.push('## Tagged passages and passage memos', '');
-    if (!model.passages.length) out.push('No tagged passages or passage memos yet.', '');
+    out.push('## Coded passages and passage memos', '');
+    if (!model.passages.length) out.push('No coded passages or passage memos yet.', '');
     var passagesByFile = new Map();
     model.passages.forEach(function (passage) {
       if (!passagesByFile.has(passage.file_id)) passagesByFile.set(passage.file_id, []);

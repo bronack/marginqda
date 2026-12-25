@@ -6,7 +6,7 @@ These files are not encrypted. Their names use the project name. Only saved work
 
 | Button | File name ending | Contents |
 |---|---|---|
-| Download report (Markdown) | `.md` | A readable report with the project memo, codebook, tagged passages, passage memos, recording time ranges, and full transcript text. |
+| Download report (Markdown) | `.md` | A readable report with the project memo, codebook, coded passages, passage memos, recording time ranges, and full transcript text. |
 | Download codes, passages and memos (JSON) | `.open-data.json` | One versioned JSON document with `files`, `codes`, `passages`, and `memos` arrays. It has no full transcripts. |
 | Download codes (CSV) | `.codes.csv` | One row per code. |
 | Download passages (CSV) | `.passages.csv` | One row per distinct transcript passage or recording stretch. |
@@ -22,8 +22,8 @@ The report has these sections:
 
 1. Project name, export time, and counts.
 2. Project memo.
-3. Codebook, with each code's parent, tagged-passage count, description, example, and code memo.
-4. Tagged passages and passage memos, grouped by transcript or recording. Several codes on exactly the same range appear together. A passage with a memo but no code is included too. Overlapping ranges remain separate.
+3. Codebook, with each code's parent, coded-passage count, description, example, and code memo.
+4. Coded passages and passage memos, grouped by transcript or recording. Several codes on exactly the same range appear together. A passage with a memo but no code is included too. Overlapping ranges remain separate.
 5. Full transcripts.
 
 Names used in headings and labels are escaped as Markdown. Longer research text is in fenced blocks. marginQDA chooses a fence longer than any backtick run in that text, so Markdown-like or HTML-like research text stays verbatim. Pasting the report into an AI shares whatever the report contains with that AI service; that sharing is a separate choice made outside marginQDA.

@@ -72,7 +72,7 @@
 
     async function go() {
       if (working || c.busy() || !shown) return;
-      if (!$('share-yes').checked) { problem('Read what would be sent. Then tick the box, if you choose to send it.'); $('share-yes').focus(); return; }
+      if (!$('share-yes').checked) { problem('Read what would be sent. Then check the box, if you choose to send it.'); $('share-yes').focus(); return; }
       problem('');
       lock(project.id);
       var v = visit;

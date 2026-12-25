@@ -181,7 +181,7 @@
     add(out, 'Title', p.name); add(out, 'Subtitle', 'marginQDA report'); field(out, 'Exported', A.when(model.exported_at));
     add(out, 'Heading1', 'About this project');
     field(out, 'Transcripts', s.transcript_count); field(out, 'Recordings', s.recording_count); field(out, 'Codes', s.code_count);
-    field(out, 'Tagged passages', s.tagged_passage_count);
+    field(out, 'Coded passages', s.tagged_passage_count);
     field(out, 'Passages with a memo but no code', s.passage_count - s.tagged_passage_count);
     field(out, 'Memos in all', s.memo_count);
     add(out, 'Normal', 'Original audio and video files are not included. Their coded stretches and memos are listed by time. The AI methods appendix at the end includes the exact AI requests and responses and where the requests were sent.');
@@ -191,13 +191,13 @@
     add(out, 'Heading1', 'Codebook');
     if (!model.codes.length) add(out, 'Normal', 'No codes yet.');
     model.codes.forEach(function (code) {
-      add(out, 'Heading2', code.name); field(out, 'Tagged passages', code.passage_count); field(out, 'Parent code', code.parent_name || 'None');
+      add(out, 'Heading2', code.name); field(out, 'Coded passages', code.passage_count); field(out, 'Parent code', code.parent_name || 'None');
       if (code.description) long(out, 'Description', code.description);
       if (code.example) long(out, 'Example', code.example);
       if (code.memo) long(out, 'Code memo', code.memo);
     });
-    add(out, 'Heading1', 'Tagged passages and passage memos');
-    if (!model.passages.length) add(out, 'Normal', 'No tagged passages or passage memos yet.');
+    add(out, 'Heading1', 'Coded passages and passage memos');
+    if (!model.passages.length) add(out, 'Normal', 'No coded passages or passage memos yet.');
     var passagesByFile = new Map();
     model.passages.forEach(function (passage) {
       if (!passagesByFile.has(passage.file_id)) passagesByFile.set(passage.file_id, []);

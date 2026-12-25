@@ -82,7 +82,9 @@
       return words;
     }
     async function renderProject(p) {
-      text('ai-project-now', await where(p));
+      var s = client.placeProblem() ? {} : await client.settings();
+      text('ai-project-now', s.choice ? await where(p) : '');
+      hide('ai-project-box', !s.choice);   // nothing chosen, nothing to say: the panel leads to AI settings
     }
 
     // ---------- the settings screen ----------
@@ -94,7 +96,7 @@
       text('ai-now-back', asking ? 'Return to ' + BACK[asking][0] : 'Return to the transcript');
       text('ai-back', reading ? 'Back to the transcript' : asking ? 'Back to ' + BACK[asking][0] : p ? 'Back to project' : 'Back to all projects');
       hide('ai-first', true); hide('ai-now-back', true);
-      text('ai-for', p ? 'This choice is for all your projects. marginQDA will ask you for each project before it sends words away.' : 'This choice is for all your projects.');
+      text('ai-for', p ? 'This choice is for all your projects. marginQDA will ask you for each project before it sends words off this computer.' : 'This choice is for all your projects.');
       var bad = client.placeProblem();
       hide('ai-place', !bad);
       text('ai-place', bad || '');
@@ -128,7 +130,7 @@
     async function drawNow() {
       var mine = visit, s = await client.settings(), v = A.provider(s.choice), p = project && await c.store().getProject(project.id);
       if (project && p) project = p;
-      text('ai-now', !v ? 'No AI is chosen. marginQDA does not use any.' :
+      text('ai-now', !v ? 'No AI is chosen.' :
         'marginQDA uses ' + describe(v.id, s.models[v.id]) + '. ' + (v.place === 'cloud' ? 'Words you use it on leave this computer and go to ' + v.company + '.' : 'Nothing leaves this computer.'));
       hide('ai-off', !v);
       var asks = !!(v && v.place === 'cloud' && project), yes = asks && project.aiAllowed && project.aiAllowed[v.id];
@@ -435,7 +437,7 @@
       if (typed || !(await client.keyState(p)).has) wrong = A.keyProblem(p, typed);
       if (wrong) { problem('ai-c-err', wrong); input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
       if (p === 'gemini' && !$('ai-c-paid').checked) {
-        problem('ai-c-err', 'Tick the box to say that your key is from a paid plan. With a free key, people at Google may read your participants\' words.');
+        problem('ai-c-err', 'Check the box to say that your key is from a paid plan. With a free key, people at Google may read your participants\' words.');
         $('ai-c-paid').setAttribute('aria-invalid', 'true');
         $('ai-c-paid').focus();
         return;
@@ -516,7 +518,7 @@
     });
     act('ai-allow-go', async function () {
       if (!$('ai-allow-yes').checked) {
-        problem('ai-allow-err', 'Tick the box first, if it is true for this project. If you are not sure, choose Do not allow it.');
+        problem('ai-allow-err', 'Check the box first, if it is true for this project. If you are not sure, choose Do not allow it.');
         $('ai-allow-yes').setAttribute('aria-invalid', 'true');
         $('ai-allow-yes').focus();
         return;
@@ -566,7 +568,7 @@
       li.appendChild(c.el('h3', {}, (e.themes ? THEME : DECIDED)[e.decision] + ', ' + when(e.created)));
       clearedNote(li, e);
       (e.themes ? [['Suggested theme', e.suggested], ['What the AI said about it', e.why], ['Name you used', e.code], ['Description', e.passage], ['Codes you put under it', e.codes.map(function (x) { return x.name; }).join('; ')]] :
-      [['Suggested code', e.suggested], ['Reason the AI gave', e.why], ['Passage the AI quoted', e.quote], ['Code you used', e.code], ['Passage you tagged', e.passage], ['Transcript', e.file]]).concat([
+      [['Suggested code', e.suggested], ['Reason the AI gave', e.why], ['Passage the AI quoted', e.quote], ['Code you used', e.code], ['Passage you coded', e.passage], ['Transcript', e.file]]).concat([
         ['AI', (A.provider(e.provider) || { name: e.provider }).name + ', ' + e.model]]).forEach(function (x) { if (x[1]) li.appendChild(c.el('p', { 'class': 'words' }, x[0] + ': ' + x[1])); });
       return li;
     }

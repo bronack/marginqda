@@ -37,7 +37,7 @@
     $ceDesc.maxLength = B.MAX.description; $ceEx.maxLength = B.MAX.example;
     var ceLimits = [d.watchLimit($ceDesc, B.MAX.description, 'description'), d.watchLimit($ceEx, B.MAX.example, 'example')];
     function resetCeLimits() { ceLimits.forEach(function (l) { l.reset(); }); }   // the store checks again
-    var $quick = $('quick'), $quickName = $('quick-name'), $quickCodes = $('quick-codes'), $quickUndo = $('quick-undo'), $footSay = $('foot-say');
+    var $quick = $('quick'), $quickName = $('quick-name'), $quickCodes = $('quick-codes'), $quickUndo = $('quick-undo'), $quickMsg = $('quick-msg');
     var ceCodeId = null, ceReturn = null, ceMemoBox = null;
     var ceOpened = null;         // the details as the form was filled: only what the person changed is sent
 
@@ -223,15 +223,27 @@
 
     // ---------- messages near the action ----------
 
-    // The same words in the line at the bottom, which is always on the screen. Only to look at: a screen reader gets them from $msg.
-    function sayFoot(msg, kind) { $('status').textContent = ''; $footSay.className = kind || ''; $footSay.textContent = msg; }
+    // Can the person see it? The tools beside the text scroll by themselves on a wide screen.
+    function onView(e) {
+      var r = e.getBoundingClientRect(), side = $('side'), s = side.getBoundingClientRect();
+      var own = getComputedStyle(side).overflowY === 'auto';
+      return r.height > 0 && r.top >= Math.max(window.MarginShell.top(), own ? s.top : 0) - 1 && r.bottom <= Math.min(window.MarginShell.bottom(), own ? s.bottom : Infinity) + 1;
+    }
+    // When $msg is off the screen, the same words go in the bar for coding, or on top if there is no bar. Only to look at: a screen reader gets them from $msg.
+    function sayNear(msg, kind) {
+      var bar = $quick.getClientRects().length > 0, seen = !msg || onView($msg);
+      $quickMsg.className = kind || '';
+      $quickMsg.textContent = seen || !bar ? '' : msg;
+      d.mirror(seen || bar ? '' : msg, kind);
+    }
+    document.addEventListener('click', function () { $quickMsg.textContent = ''; }, true);   // the next thing the person does
     function sayCoding(msg, kind) {
-      sayFoot((kind === 'error' ? 'Problem: ' : '') + msg, kind);
+      sayNear('');
       clearTimeout(codeMsgTimer); $codeMsg.textContent = '';   // the "Code added" line goes with the next action
       clearTimeout(msgTimer);   // a newer message replaces one that is still waiting
       $msg.className = kind || '';
       $msg.textContent = '';
-      msgTimer = setTimeout(function () { $msg.textContent = (kind === 'error' ? 'Problem: ' : '') + msg; }, 50);
+      msgTimer = setTimeout(function () { $msg.textContent = (kind === 'error' ? 'Problem: ' : '') + msg; sayNear($msg.textContent, kind); }, 50);
     }
     function sayCode(msg) {
       clearTimeout(codeMsgTimer);
@@ -292,7 +304,7 @@
 
     function describe(c) {   // the hidden sentence a screen reader uses for a coded passage
       var n = codeById[c.codeId];
-      return d.el('span', { id: 'cd-' + c.id }, 'Tagged with ' + (n ? n.name : 'a code') + '.' + (memoByKey[spanKey(c)] ? ' This passage has a memo.' : ''));
+      return d.el('span', { id: 'cd-' + c.id }, 'Coded with ' + (n ? n.name : 'a code') + '.' + (memoByKey[spanKey(c)] ? ' This passage has a memo.' : ''));
     }
     function codedKeys() {
       var k = {};
@@ -435,7 +447,7 @@
           var c = n.code;
           var li = d.el('li', { 'data-code-id': c.id });
           var line = d.el('div', { 'class': 'codeline' });
-          var open = d.el('button', { type: 'button', 'class': 'name plain', 'aria-label': 'See passages tagged with ' + c.name }, c.name);
+          var open = d.el('button', { type: 'button', 'class': 'name plain', 'aria-label': 'See passages coded with ' + c.name }, c.name);
           open.addEventListener('click', function () { openCodePassages(c.id, open); });
           line.appendChild(open);
           line.appendChild(d.el('span', { 'class': 'count' }, plural(counts[c.id] || 0, 'passage', 'passages')));
@@ -477,7 +489,7 @@
         if (had) had.push(name); else names.set(k, [name]);
         return !had;
       });
-      $codePassH.textContent = 'Passages tagged with "' + code.name + '"' + (more ? ' or a code under it' : '');
+      $codePassH.textContent = 'Passages coded with "' + code.name + '"' + (more ? ' or a code under it' : '');
       $codePassSummary.textContent = list.length ? 'Showing ' + plural(list.length, 'passage', 'passages') + ' from this project, by transcript name and then in reading order.' : 'This code has no passages yet.';
       $codePassList.textContent = '';
       if (!list.length) {
@@ -490,7 +502,7 @@
         var recording = source && M.isMedia(source);
         li.appendChild(d.el('blockquote', {}, recording ? c.text : LQ + C.shorten(c.text, 300) + RQ));
         li.appendChild(d.el('span', { 'class': 'meta' }, source ? (recording ? 'Recording: ' : 'Transcript: ') + source.name : 'This file was removed in another window. Reload the page to update this list.'));
-        if (more) li.appendChild(d.el('span', { 'class': 'meta' }, 'Tagged with: ' + names.get(c.fileId + ':' + c.start + ':' + c.end).join(', ')));
+        if (more) li.appendChild(d.el('span', { 'class': 'meta' }, 'Coded with: ' + names.get(c.fileId + ':' + c.start + ':' + c.end).join(', ')));
         if (source) {
           var b = d.el('button', { type: 'button', 'class': 'plain', 'aria-label': 'Go to ' + (recording ? 'stretch' : 'passage') + ' in ' + source.name + ': ' + C.shorten(c.text, 40) }, recording ? 'Go to stretch' : 'Go to passage');
           b.addEventListener('click', function () { goToCodePassage(c); });
@@ -718,7 +730,7 @@
     function updateReadout(note) {
       clearTimeout(readoutTimer);
       if (pick) { clearTimeout(codeMsgTimer); $codeMsg.textContent = ''; }
-      if (pick && pickMsgShown) { pickMsgShown = false; clearTimeout(msgTimer); $msg.textContent = ''; $msg.className = ''; $footSay.textContent = ''; d.fieldError($quickName, null); }
+      if (pick && pickMsgShown) { pickMsgShown = false; clearTimeout(msgTimer); $msg.textContent = ''; $msg.className = ''; d.fieldError($quickName, null); }
       var out;
       if (!pick) {
         out = note || 'Nothing picked yet.';
@@ -729,7 +741,7 @@
           var n = codeById[c.codeId];
           if (n && mediaNames.indexOf(n.name) === -1) mediaNames.push(n.name);
         });
-        if (mediaNames.length) out += ' Already tagged: ' + C.joinNames(mediaNames) + '.';
+        if (mediaNames.length) out += ' Already coded: ' + C.joinNames(mediaNames) + '.';
       } else {
         var words = C.wordsIn(text, pick.start, pick.end), label = 'Passage';
         if (pick.mode === 'kb' && !pick.custom && pick.A != null) {
@@ -742,7 +754,7 @@
           var n = codeById[c.codeId];
           if (n && names.indexOf(n.name) === -1) names.push(n.name);
         });
-        if (names.length) out += '. Already tagged: ' + C.joinNames(names) + '.';
+        if (names.length) out += '. Already coded: ' + C.joinNames(names) + '.';
       }
       $live.textContent = out;
     }
@@ -991,9 +1003,9 @@
       if (refocus) tagReturn = null;
     }
 
-    $tagCancel.addEventListener('click', function () { if (d.busy()) return; closeTag(true); sayCoding('Tagging cancelled. Nothing was changed.'); });
+    $tagCancel.addEventListener('click', function () { if (d.busy()) return; closeTag(true); sayCoding('Coding canceled. Nothing was changed.'); });
     $tag.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape') { ev.preventDefault(); if (d.busy()) return; closeTag(true); sayCoding('Tagging cancelled. Nothing was changed.'); }
+      if (ev.key === 'Escape') { ev.preventDefault(); if (d.busy()) return; closeTag(true); sayCoding('Coding canceled. Nothing was changed.'); }
     });
     $tagBtn.addEventListener('click', function () { if (!d.busy()) openTag($tagBtn); });
 
@@ -1013,7 +1025,7 @@
         d.fieldError($tagNew, null);
         $tagNew.value = '';
         $tagMsg.textContent = '';
-        setTimeout(function () { $tagMsg.textContent = 'You already have the code "' + have.name + '", so it is ticked.'; }, 50);
+        setTimeout(function () { $tagMsg.textContent = 'You already have the code "' + have.name + '", so it is selected.'; }, 50);
         $tagNew.focus();
         return;
       }
@@ -1030,7 +1042,7 @@
         $tagMsg.textContent = '';
         undo = { kind: 'code', codeId: r.code.id, name: r.code.name, text: 'Added the code "' + r.code.name + '".' };
         showUndo();
-        setTimeout(function () { $tagMsg.textContent = 'Code "' + r.code.name + '" added and ticked.' + (d.temporary() ? KEEP_NOTE : ''); }, 50);
+        setTimeout(function () { $tagMsg.textContent = 'Code "' + r.code.name + '" added and selected.' + (d.temporary() ? KEEP_NOTE : ''); }, 50);
       }, sayCoding).then(function () { $tagNew.focus(); });
     }
     $tagNewBtn.addEventListener('click', addCodeHere);
@@ -1081,8 +1093,8 @@
         var msg;
         if (r.codings.length) {
           applyAdded(r.codings);
-          undo = { kind: 'tag', ids: r.codings.map(function (c) { return c.id; }), text: 'Tagged ' + quote + ' with ' + C.joinNames(done) + '.' };
-          msg = 'Tagged ' + quote + ' with ' + C.joinNames(done) + '.' +
+          undo = { kind: 'tag', ids: r.codings.map(function (c) { return c.id; }), text: 'Coded ' + quote + ' with ' + C.joinNames(done) + '.' };
+          msg = 'Coded ' + quote + ' with ' + C.joinNames(done) + '.' +
             (had.length ? ' ' + C.joinNames(had) + (had.length === 1 ? ' was' : ' were') + ' already on this ' + (isMedia() ? 'stretch of time' : 'passage') + '.' : '') +
             ' You can choose Undo to take it back.' + (d.temporary() ? KEEP_NOTE : '');
         } else {
@@ -1119,7 +1131,7 @@
     // box until it is saved.
     // Is this the transcript on the screen, read again or opened again since?
     function sameFile(f) { return !!file && file.id === f.id; }
-    function quickError(msg) { d.fieldError($quickName, msg); sayFoot('Problem: ' + msg, 'error'); $quickName.focus({ preventScroll: true }); $('quick-name-err').scrollIntoView({ block: 'nearest' }); }
+    function quickError(msg) { d.fieldError($quickName, msg); $quickMsg.textContent = ''; $quickName.focus({ preventScroll: true }); $('quick-name-err').scrollIntoView({ block: 'nearest' }); }
     $quick.addEventListener('submit', function (ev) {
       ev.preventDefault();
       if (d.busy() || !file) return;
@@ -1143,14 +1155,14 @@
           if (file === f && r.codesChanged) await refreshCodes();
           return;
         }
-        if (file !== f) { if (sameFile(f)) { $quickName.value = ''; await reload(); sayCoding('Tagged with ' + code.name + '.', 'ok'); } return; }
+        if (file !== f) { if (sameFile(f)) { $quickName.value = ''; await reload(); sayCoding('Coded with ' + code.name + '.', 'ok'); } return; }
         if (made) { codes.push(made); sortCodes(); indexCodes(); }
         $quickName.value = '';
         var quote = LQ + C.shorten(text.slice(r.start, r.end), 60) + RQ;
         if (!r.codings.length) { sayCoding('This passage already has ' + code.name + '. Nothing was changed.'); return; }
         applyAdded(r.codings);
         if (!$pass.hidden) refreshPassagePanel();
-        undo = { kind: 'tag', ids: r.codings.map(function (c) { return c.id; }), made: made, text: 'Tagged ' + quote + ' with ' + code.name + '.' };
+        undo = { kind: 'tag', ids: r.codings.map(function (c) { return c.id; }), made: made, text: 'Coded ' + quote + ' with ' + code.name + '.' };
         resume = sentenceSpan(snap);
         if (pick && pick.start === snap.start && pick.end === snap.end) {
           var old = pick;
@@ -1160,7 +1172,7 @@
           updateReadout('Nothing picked yet.');
         }
         showUndo();
-        sayCoding('Tagged ' + quote + ' with ' + code.name + '.' + (made ? ' This is a new code.' : '') + ' You can choose Undo to take it back.' + (d.temporary() ? KEEP_NOTE : ''), 'ok');
+        sayCoding('Coded ' + quote + ' with ' + code.name + '.' + (made ? ' This is a new code.' : '') + ' You can choose Undo to take it back.' + (d.temporary() ? KEEP_NOTE : ''), 'ok');
       }, function (msg) { failed = msg; }).then(function () {
         if (file !== f && !sameFile(f)) { if (failed) d.lost('The code was not added to the passage. ' + failed); return; }
         if (failed) quickError(failed); else $quickName.focus({ preventScroll: true });
@@ -1173,7 +1185,7 @@
       var S = ensureSents();
       setKbPick({ start: pick.start, end: pick.end, mode: 'kb', A: C.sentenceAt(S, pick.start), F: C.sentenceAt(S, pick.end - 1), custom: true });
     });
-    $quickName.addEventListener('input', function () { if ($quickName.getAttribute('aria-invalid')) { d.fieldError($quickName, null); $footSay.textContent = ''; } });
+    $quickName.addEventListener('input', function () { if ($quickName.getAttribute('aria-invalid')) d.fieldError($quickName, null); });
 
     // ---------- keeping the codings in step ----------
 
@@ -1312,7 +1324,7 @@
     function jumpToPlace(p) {
       if (isMedia() || p.start >= p.end || text.slice(p.start, p.end) !== p.text) { sayCoding('Those words were changed in this transcript, so the passage could not be found.', 'error'); return false; }
       var S = ensureSents();
-      setKbPick({ start: p.start, end: p.end, mode: 'kb', A: C.sentenceAt(S, p.start), F: C.sentenceAt(S, p.end - 1), custom: true }, 'This is the passage from ' + (p.from || 'your answer') + '. It is picked, so you can tag it or write a memo.');
+      setKbPick({ start: p.start, end: p.end, mode: 'kb', A: C.sentenceAt(S, p.start), F: C.sentenceAt(S, p.end - 1), custom: true }, 'This is the passage from ' + (p.from || 'your answer') + '. It is picked, so you can code it or write a memo.');
       $text.focus({ preventScroll: true });
       var e = $text.querySelector('.picked');
       if (e) e.scrollIntoView({ block: 'center' });
@@ -1327,15 +1339,15 @@
         if (!file.missing) player().currentTime = c.start;
         openPassageSpans([{ start: c.start, end: c.end }], c.start, false, stage());
         var mediaCode = codeById[c.codeId];
-        sayCoding(mediaCode ? 'Moved to the stretch tagged with "' + mediaCode.name + '".' : 'Moved to the coded stretch.', 'ok');
+        sayCoding(mediaCode ? 'Moved to the stretch coded with "' + mediaCode.name + '".' : 'Moved to the coded stretch.', 'ok');
         return true;
       }
       var m = c ? markNear(c.start, c.id) : null;
-      if (!m) { sayCoding('That tagged passage could not be found in this transcript. It may have been removed.', 'error'); return false; }
+      if (!m) { sayCoding('That coded passage could not be found in this transcript. It may have been removed.', 'error'); return false; }
       m.focus({ preventScroll: true });
       if (typeof m.scrollIntoView === 'function') m.scrollIntoView({ block: 'center' });
       var n = c && codeById[c.codeId];
-      sayCoding(n ? 'Moved to the passage tagged with "' + n.name + '".' : 'Moved to the tagged passage.', 'ok');
+      sayCoding(n ? 'Moved to the passage coded with "' + n.name + '".' : 'Moved to the coded passage.', 'ok');
       return true;
     }
 
@@ -1520,12 +1532,12 @@
             return 'text';
           }
           applyRemoved(r.codings);
-          msg = 'Undone. The tags are removed from the ' + (isMedia() ? 'stretch of time' : 'passage') + '.';
+          msg = 'Undone. The codes are removed from the ' + (isMedia() ? 'stretch of time' : 'passage') + '.';
           if (u.made && !(await d.store().removeCode(u.made.id)).error) {   // the code was new with this tag, and nothing else has it
             codes = codes.filter(function (c) { return c.id !== u.made.id; }); indexCodes();
             d.dropDraft('code:' + u.made.id);
             renderCodebook();
-            msg = 'Undone. The tag and the new code "' + u.made.name + '" are removed.';
+            msg = 'Undone. The new code "' + u.made.name + '" is removed.';
           }
         } else {
           var r2 = await d.store().restoreCodings(u.records);
@@ -1740,7 +1752,7 @@
       if (quote) quote.remove();
       $tag.hidden = true; $pass.hidden = true; $codePass.hidden = true; $codePassList.textContent = ''; $tip.hidden = true;
       $tagNew.value = ''; setTagErr('');
-      clearTimeout(msgTimer); $msg.textContent = ''; $msg.className = ''; $footSay.textContent = '';
+      clearTimeout(msgTimer); $msg.textContent = ''; $msg.className = ''; $quickMsg.textContent = '';
       clearTimeout(codeMsgTimer); $codeMsg.textContent = ''; $codeName.value = ''; $tagMsg.textContent = '';
       d.fieldError($codeName, null);
       $quickName.value = ''; $quickCodes.textContent = ''; d.fieldError($quickName, null);
@@ -1781,7 +1793,7 @@
       $('media-gone').hidden = !(media && f.missing);
       $('time-start-now').hidden = $('time-end-now').hidden = !!f.missing;
       if (media && f.missing) { $('media-gone-name').textContent = 'The original file is "' + f.name + '", ' + M.lengthLabel(f.duration) + ' long, ' + sizeOf(f.bytes) + '.'; d.fieldError($('media-gone-in'), null); }
-      $pickHelp.textContent = media && f.missing ? 'Type the start and end times.' : media ? 'Play the recording and pause where you want to start or end, or type the times.' : 'Drag across the text. Or click the text, press Up and Down to move by sentence, hold Shift to add sentences, and press Enter to tag.';
+      $pickHelp.textContent = media && f.missing ? 'Type the start and end times.' : media ? 'Play the recording and pause where you want to start or end, or type the times.' : 'Drag across the text. Or click the text, press Up and Down to move by sentence, hold Shift to add sentences, and press Enter to code.';
       if (media && f.missing) $mediaPosition.textContent = 'Recording length: ' + M.lengthLabel(f.duration) + '.';
       else if (media) {
         mediaUrl = URL.createObjectURL(f.blob);
@@ -1818,8 +1830,8 @@
       index(got[1]);
       fileById = {};
       got[2].forEach(function (f) { fileById[f.id] = f; });
-      $codeEmpty.textContent = 'Your codebook is empty. Type a name above and choose Add code. To tag words with a code, open a transcript.';
-      $('code-hint').textContent = 'Choose a code name to see every passage tagged with it, in all project files.';
+      $codeEmpty.textContent = 'Your codebook is empty. Type a name above and choose Add code. To code words, open a transcript.';
+      $('code-hint').textContent = 'Choose a code name to see every passage coded with it, in all project files.';
       $('book-none').hidden = false;
       $quick.hidden = true;
       $book.open = true;
@@ -1852,14 +1864,14 @@
       $quick.hidden = media;
       document.querySelector('#reader .topbar .sizer').hidden = media;
       $('pick-h').textContent = media ? 'Pick a stretch of time' : 'Pick a passage';
-      $tagBtn.textContent = media ? 'Tag this stretch of time' : 'Tag this passage';
+      $tagBtn.textContent = media ? 'Code this stretch of time' : 'Code this passage';
       $memoBtn.textContent = media ? 'Write a memo for this stretch' : 'Write a memo for this passage';
-      $tagH.textContent = media ? 'Tag this stretch of time' : 'Tag this passage';
+      $tagH.textContent = media ? 'Code this stretch of time' : 'Code this passage';
       $('pm-hint').textContent = media ? 'A stretch of time has one memo, whatever codes it has. It is not saved until you choose Save memo. To remove it, empty the box and save.' : 'A passage has one memo, whatever codes it has. It is not saved until you choose Save memo. To remove it, empty the box and save.';
-      $passNoCodes.textContent = media ? 'This stretch has no codes. Use Tag this stretch of time to add one.' : 'This passage has no codes. Use Tag this passage to add one.';
+      $passNoCodes.textContent = media ? 'This stretch has no codes. Use Code this stretch of time to add one.' : 'This passage has no codes. Use Code this passage to add one.';
       $('close-text').textContent = media ? 'Close this recording' : 'Close this transcript';
-      $codeEmpty.textContent = media ? 'Your codebook is empty. Type a name above and choose Add code. Then pick a stretch of time and choose Tag this stretch of time.' : 'Your codebook is empty. Type a name above and choose Add code. Then pick a passage in the text and choose Tag this passage.';
-      document.getElementById('code-hint').textContent = media ? 'Choose a code name to see every passage or stretch tagged with it, in all project files.' : 'Choose a code name to see every passage tagged with it, in all transcripts.';
+      $codeEmpty.textContent = media ? 'Your codebook is empty. Type a name above and choose Add code. Then pick a stretch of time and choose Code this stretch of time.' : 'Your codebook is empty. Type a name above and choose Add code. Then pick a passage in the text and choose Code this passage.';
+      document.getElementById('code-hint').textContent = media ? 'Choose a code name to see every passage or stretch coded with it, in all project files.' : 'Choose a code name to see every passage coded with it, in all transcripts.';
       codes = got[0]; indexCodes();
       fileCodings = got[1];
       fileMemos = got[4]; indexMemos();

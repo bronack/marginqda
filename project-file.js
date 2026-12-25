@@ -378,7 +378,7 @@
   }
 
   function downloadName(name, extension) {
-    var clean = C.cleanName(name).replace(/[<>:"/\\|?*\x00-\x1F]/g, '-');
+    var clean = C.cleanName(name).replace(/: /g, ' - ').replace(/[<>:"/\\|?*\x00-\x1F]/g, '-');
     var short = '', count = 0;
     for (var ch of clean) {
       if (count++ === 80) break;

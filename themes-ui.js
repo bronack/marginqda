@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The screen "Find themes": the AI proposes themes from the person's codes and tagged passages, and the person keeps, changes or leaves out each one.
+// The screen "Find themes": the AI proposes themes from the person's codes and coded passages, and the person keeps, changes or leaves out each one.
 // Everything shown here is read back from the AI log. The logic is in themes.js.
 (function (root) {
   'use strict';
@@ -57,9 +57,9 @@
     function names(list) { return list.length > 6 ? list.slice(0, 5).map(q).join(', ') + ' and ' + (list.length - 5) + ' more' : C.joinNames(list.map(q)); }
     function q(n) { return LQ + n + RQ; }
     function drawPlan(s) {
-      var words = 'The AI will read ' + plural(s.codes.length, 'code', 'codes') + ' and ' + (s.cites.length < s.total ? s.cites.length.toLocaleString() + ' of their ' + plural(s.total, 'tagged passage', 'tagged passages') : plural(s.total, 'tagged passage', 'tagged passages')) + '.';
+      var words = 'The AI will read ' + plural(s.codes.length, 'code', 'codes') + ' and ' + (s.cites.length < s.total ? s.cites.length.toLocaleString() + ' of their ' + plural(s.total, 'coded passage', 'coded passages') : plural(s.total, 'coded passage', 'coded passages')) + '.';
       if (s.left.length) words += ' These codes do not fit, so it will not read them: ' + names(s.left) + '.';
-      if (s.bare.length) words += ' These codes have no tagged words in a transcript, so they are left out: ' + names(s.bare) + '.';
+      if (s.bare.length) words += ' These codes have no coded words in a transcript, so they are left out: ' + names(s.bare) + '.';
       text('th-plan', words);
     }
     // Gives back what to tell the person, or ''.
@@ -109,7 +109,7 @@
         if (!A.canDo(room.provider, 'themes')) throw A.fail('setup', 'The built-in AI does not suggest themes. Choose Ollama or your own key in AI settings.');
         var s = plan(room.room - A.tokens(H.SYSTEM) - 200);
         drawPlan(s);
-        if (s.codes.length < H.FEWEST) throw A.fail('few', 'There are not enough codes with tagged passages that this AI can read together.');
+        if (s.codes.length < H.FEWEST) throw A.fail('few', 'There are not enough codes with coded passages that this AI can read together.');
         await client().ask({ projectId: p.id, purpose: 'Suggest themes for the project', system: H.SYSTEM, prompt: H.prompt(s.codes, s.cites), signal: signal, plan: room, think: false, maxTokens: H.MAX_TOKENS,
           themes: { cites: s.cites, codes: s.codes } });
       } catch (e) { error = e && e.code ? e : A.fail('failed', 'Something went wrong. Try again.'); }
@@ -142,9 +142,9 @@
       text('th-when', 'Suggested ' + c.fmtDate(request.created) + ' by ' + (ai ? ai.name : request.provider) + ', ' + request.model + '.');
       if (r.cleared) notes.push('The words of a removed transcript were cleared from these suggestions, so they are gone. You can ask again.');
       else if (r.unusable) notes.push('marginQDA could not use what the AI wrote. The AI log says what came back. You can ask again.');
-      else if (!r.list.length && !r.dropped && !r.old) notes.push('The AI found no themes in these codes. More tagged passages may help.');
+      else if (!r.list.length && !r.dropped && !r.old) notes.push('The AI found no themes in these codes. More coded passages may help.');
       if (r.dropped) notes.push('marginQDA left out ' + plural(r.dropped, 'theme', 'themes') + ', because the AI did not name two of your codes with a passage that shows it.');
-      if (r.old) notes.push(plural(r.old, 'theme is', 'themes are') + ' not shown, because the passages, tags or codes behind ' + (r.old === 1 ? 'it' : 'them') + ' were changed or removed since.');
+      if (r.old) notes.push(plural(r.old, 'theme is', 'themes are') + ' not shown, because the passages or codes behind ' + (r.old === 1 ? 'it' : 'them') + ' were changed or removed since.');
       if (r.list.length) notes.push(open ? plural(open, 'theme', 'themes') + ' to decide about.' : 'You decided about all of them.');
       text('th-note', notes.join(' '));
       r.list.forEach(function (t, i) { $('th-list').appendChild(card(t, i)); });
@@ -196,7 +196,7 @@
         var line = c.el('div', { 'class': 'check' }), input = c.el('input', { type: 'checkbox', id: id + '-c' + k, 'data-code': x.id }), p = under(x);
         input.checked = ticked(e, x);
         line.appendChild(input);
-        line.appendChild(c.el('label', { 'for': id + '-c' + k }, x.name + (p ? ' (now under ' + q(p.name) + '; tick it to move it)' : '')));
+        line.appendChild(c.el('label', { 'for': id + '-c' + k }, x.name + (p ? ' (now under ' + q(p.name) + '; select it to move it)' : '')));
         box.appendChild(line);
       });
       li.appendChild(box);
@@ -209,7 +209,7 @@
       var about = c.el('textarea', { id: id + '-a', rows: '3' }); about.value = e.about; more.appendChild(about);
       li.appendChild(more);
       passages(li, t);
-      li.appendChild(c.el('p', { 'class': 'hint', id: id + '-what' }, 'If you keep it, marginQDA adds a code with this name and moves the ticked codes under it. Your tagged passages stay as they are.'));
+      li.appendChild(c.el('p', { 'class': 'hint', id: id + '-what' }, 'If you keep it, marginQDA adds a code with this name and moves the selected codes under it. Your coded passages stay as they are.'));
       li.appendChild(c.el('p', { id: id + '-err', 'class': 'err', role: 'alert', hidden: '' }));
       button('keep', 'Keep this theme', '', 'Keep this theme: ' + t.code);
       button('drop', 'Leave it out', 'plain', 'Leave it out: ' + t.code);

@@ -25,7 +25,16 @@
   var $removeAllConfirm = document.getElementById('remove-all-confirm');
   var $removeAllYes = document.getElementById('remove-all-yes');
   var $removeAllNo = document.getElementById('remove-all-no');
-  var $listMsg = document.getElementById('list-msg');            // messages about deleting, shown where the person is looking
+  // Messages that a person has to see, each beside what it is about. Everything else goes to $status, which only a screen reader finds.
+  var $pageMsg = document.getElementById('page-msg');            // on top of any screen: what happened somewhere else, or what is kept
+  var $listMsg = document.getElementById('list-msg');
+  var $openMsg = document.getElementById('project-file-msg');
+  var $filesMsg = document.getElementById('files-msg');
+  var $fileBusy = document.getElementById('file-busy');
+  var $mediaBusy = document.getElementById('media-busy');
+  var $goneBusy = document.getElementById('media-gone-busy');
+  var $saveMsg = document.getElementById('save-msg');
+  var $webMsg = document.getElementById('export-web-msg');
   var $removeAllMsg = document.getElementById('remove-all-msg');
   var $form = document.getElementById('new-form');
   var $name = document.getElementById('new-name');
@@ -68,7 +77,7 @@
   var routeToken = 0;      // newest route wins
 
   var persistentStore = S.createStore(S.idbBackend({ onBlocked: function () {
-    say('marginQDA needs your other marginQDA tabs closed to finish an update. Please close them. This page will continue by itself.', 'error');
+    sayAt($pageMsg, 'marginQDA needs your other marginQDA tabs closed to finish an update. Please close them. This page will continue by itself.', 'error');
   }, onDeleteBlocked: function () {
     sayAt($removeAllMsg, 'Waiting. Nothing has been removed yet. Keep this page open and close every other marginQDA tab. This page will then finish by itself.', 'warn');
     $removeAllMsg.focus();
@@ -108,19 +117,36 @@
 
   if (location.protocol === 'file:') document.getElementById('file-note').hidden = false;
 
-  var sayTimer = null;
+  var sayTimer = null, lastPlace = null, mirrored = false;
+  var LINES = [$pageMsg, $listMsg, $openMsg, $removeAllMsg, $filesMsg, $fileBusy, $mediaBusy, $goneBusy, $saveMsg, $exportMsg, $webMsg];
+  // Only for a screen reader: what the person can see for themselves, or what is also shown beside a field.
   function say(msg, kind) { sayAt($status, msg, kind); }
   // Say it in one of the page's message lines, and empty the others so that no old message is left standing.
-  function sayAt(where, msg, kind) {
+  // heard: something more, only for a screen reader.
+  function sayAt(where, msg, kind, heard) {
     clearTimeout(sayTimer);   // a newer message replaces one that is still waiting
-    [$status, $listMsg, $removeAllMsg, $exportMsg].forEach(function (m) { m.className = m === $status ? '' : 'homemsg'; m.textContent = ''; });
-    document.getElementById('foot-say').textContent = '';
-    if (kind) where.classList.add(kind);
+    lastPlace = where;
+    mirrored = false;
+    $status.textContent = '';
+    LINES.forEach(function (m) { m.className = 'homemsg'; m.textContent = ''; });
+    $pageMsg.setAttribute('aria-live', 'polite');
+    if (kind && where !== $status) where.classList.add(kind);
     sayTimer = setTimeout(function () {
+      if (heard) $status.textContent = heard;
       where.textContent = (kind === 'error' ? 'Problem: ' : '') + msg;
-      if (where !== $status && msg) where.scrollIntoView({ block: 'nearest' });   // a message off the screen looks like a frozen page
+      if (where !== $status && where !== $pageMsg && msg) where.scrollIntoView({ block: 'nearest' });   // a message off the screen looks like a frozen page
     }, 50);
   }
+  // The words of a message that a screen reader has from its own place, when that place is off the screen.
+  function mirror(msg, kind) {
+    clearTimeout(sayTimer);
+    $status.textContent = '';
+    $pageMsg.setAttribute('aria-live', 'off');
+    $pageMsg.className = 'homemsg' + (kind ? ' ' + kind : '');
+    $pageMsg.textContent = msg;
+    mirrored = !!msg;
+  }
+  document.addEventListener('click', function () { if (mirrored) { mirrored = false; $pageMsg.textContent = ''; } }, true);   // the next thing the person does
 
   function setBusy(b) {
     busy = b;
@@ -128,13 +154,13 @@
   }
 
   // Run a save with the in-flight guard. Returns undefined if one is already running, or if it failed.
-  // failTo: where to say a failure (default: the status line; coding actions say it beside the passage tools).
+  // failTo: where to say a failure (default: on top of the screen; most actions say it beside what failed).
   async function guarded(fn, failTo) {
     if (busy) return;
     var was = document.activeElement;
     setBusy(true);
     try { return await fn(); }
-    catch (e) { (failTo || say)(SAVE_FAIL, 'error', e); }
+    catch (e) { if (failTo) failTo(SAVE_FAIL, 'error', e); else sayAt($pageMsg, SAVE_FAIL, 'error'); }
     finally {
       setBusy(false);
       // The browser drops the focus from a button that is switched off for a while. Without this, a person who uses the keyboard starts
@@ -215,7 +241,7 @@
       sum = el('summary', {}, o.summary);
       root.appendChild(sum);
     }
-    root.appendChild(el('label', { 'for': o.id }, o.label));
+    root.appendChild(el('label', o.titled ? { 'for': o.id, 'class': 'sr' } : { 'for': o.id }, o.label));   // titled: the heading above says it already
     var base = o.describedBy || '';
     if (o.hint) {
       root.appendChild(el('p', { id: o.id + '-hint', 'class': 'hint' }, o.hint));
@@ -274,7 +300,7 @@
     busy: function () { return busy; },
     ai: function () { return ai; },
     guarded: guarded, fieldError: fieldError, el: el, navigate: goToCoding, memoBox: memoBox, hasDraft: hasDraft, dropDraft: dropDraft, watchLimit: watchLimit,
-    lost: function (msg) { say(msg, 'error'); },
+    lost: function (msg) { sayAt($pageMsg, msg, 'error'); }, mirror: mirror,
     counted: function (n) { shell.counts({ codes: n }); },
     getDraft: function (key) { return drafts[key]; },
     setDraft: function (key, value) { drafts[key] = value; },
@@ -353,7 +379,7 @@
         var cancel = el('button', { type: 'button', 'class': 'plain' }, 'Cancel');
         cancel.addEventListener('click', function () {
           if (busy) return;
-          editing = null; render(p.id).then(function () { say('Rename cancelled.'); });
+          editing = null; render(p.id).then(function () { say('Rename canceled.'); });
         });
         row.appendChild(cancel);
         f.appendChild(row);
@@ -366,7 +392,7 @@
             editing = null;
             await render(p.id);
             say(r.unchanged ? 'Name unchanged.' : 'Project renamed to "' + r.project.name + '".', r.unchanged ? '' : 'ok');
-          }).then(function () { var i = document.getElementById(inputId); if (i && i.getAttribute('aria-invalid')) i.focus(); });
+          }, function (m) { fieldError(inp, m, true); say(m, 'error'); }).then(function () { var i = document.getElementById(inputId); if (i && i.getAttribute('aria-invalid')) i.focus(); });
         });
         f.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') cancel.click(); });
         li.appendChild(f);
@@ -375,7 +401,7 @@
         var confirm = el('div', { 'class': 'panel', role: 'group', 'aria-labelledby': 'delete-project-h', 'aria-describedby': 'delete-project-warning delete-project-limits' + (p.share ? ' delete-project-shared' : '') });
         confirm.appendChild(el('h3', { id: 'delete-project-h' }, 'Delete "' + p.name + '"?'));
         confirm.appendChild(el('p', { id: 'delete-project-warning', 'class': 'warn' },
-          'This deletes the project and all its transcripts and recordings, codes, tagged passages and stretches of time, memos, and AI log from marginQDA. This cannot be undone.'));
+          'This deletes the project and all its transcripts and recordings, codes, coded passages and stretches of time, memos, and AI log from marginQDA. This cannot be undone.'));
         confirm.appendChild(el('p', { id: 'delete-project-limits' }, 'Traces may stay on this computer or in its backups. Original files and project files you saved are not deleted. If your IRB has rules for destroying data, follow those too.'));
         if (p.share) confirm.appendChild(el('p', { id: 'delete-project-shared', 'class': 'warn' }, 'You sent numbers from this project\'s AI log to the study, and deleting the project does not delete them there. To have them deleted, choose No, open the project, then the AI log, and ask there. Or copy your share code first: ' + p.share.code));
         confirm.appendChild(el('p', { 'class': 'hint' }, 'To keep a copy, choose No, and save the project as a file first.'));
@@ -444,7 +470,7 @@
       say(temporary
         ? 'Project "' + r.project.name + '" created, but it will be lost when you close this page.'
         : 'Project "' + r.project.name + '" created and saved.', temporary ? 'warn' : 'ok');
-    }).then(function () { $name.focus(); });
+    }, function (m) { fieldError($name, m, true); say(m, 'error'); }).then(function () { $name.focus(); });
   });
 
   function clearProjectOpen() {
@@ -545,10 +571,10 @@
     if (temporary) return;
     if (removedFile) transcriber.removedElsewhere([removedFile], 'The recording was removed in another marginQDA tab, so writing it out stopped. Nothing was added.');
     if (changedFile && !$reader.hidden && reader.showing() === changedFile && reader.missing()) {   // its recording was put back there
-      recordingBack('This recording was added in another marginQDA tab, so it is here now too.').catch(function () { say('This recording was added in another marginQDA tab. Please reload this page.', 'error'); });
+      recordingBack('This recording was added in another marginQDA tab, so it is here now too.', $pageMsg).catch(function () { sayAt($pageMsg, 'This recording was added in another marginQDA tab. Please reload this page.', 'error'); });
     } else if (changedFile && !$reader.hidden && reader.showing() === changedFile) {
-      reader.reload().then(function (note) { say('This transcript was changed in another marginQDA tab, so it was read again.' + (note || ''), 'warn'); })
-        .catch(function () { say('This transcript was changed in another marginQDA tab. Please reload this page.', 'error'); });
+      reader.reload().then(function (note) { sayAt($pageMsg, 'This transcript was changed in another marginQDA tab, so it was read again.' + (note || ''), 'warn'); })
+        .catch(function () { sayAt($pageMsg, 'This transcript was changed in another marginQDA tab. Please reload this page.', 'error'); });
     }
     var gone = ev.data && ev.data.deleted;
     if (!gone || temporary) return;
@@ -567,7 +593,7 @@
       sayAt($listMsg, left ? 'The project you had open was deleted in another marginQDA tab, so it was closed here.'
                            : 'That project was deleted in another marginQDA tab.', 'warn');
       $listH.focus();
-    }).catch(function () { say('That project was deleted in another marginQDA tab. Please reload this page.', 'error'); });
+    }).catch(function () { sayAt($pageMsg, 'That project was deleted in another marginQDA tab. Please reload this page.', 'error'); });
   };
 
   function doDeleteProject(p) {
@@ -612,7 +638,7 @@
     var big = P.tooLarge(picked.size);
     if (big) { projectOpenError(big.error); $projectFile.focus(); return; }
     guarded(async function () {
-      say('Reading "' + picked.name + '". Nothing has been opened yet.');
+      sayAt($openMsg, 'Reading "' + picked.name + '". Nothing has been opened yet.');
       var result = await P.decodeAsync(await picked.text());
       if (result.error) { projectOpenError(result.error); return; }
       pendingProject = result.data;
@@ -621,7 +647,7 @@
       var recordings = d.files.filter(M.isMedia).length;
       var sources = recordings ? count(d.files.length - recordings, 'transcript') + ' and ' + count(recordings, 'recording') : count(d.files.length, 'transcript');
       $projectOpenSummary.textContent = '"' + d.project.name + '" has ' + sources + ', ' +
-        count(d.codes.length, 'code') + ', ' + count(new Set(d.codings.map(function (c) { return c.fileId + ':' + c.start + ':' + c.end; })).size, 'tagged passage') + ', and ' +
+        count(d.codes.length, 'code') + ', ' + count(new Set(d.codings.map(function (c) { return c.fileId + ':' + c.start + ':' + c.end; })).size, 'coded passage') + ', and ' +
         count(d.passageMemos.length, 'passage memo') + '.' + (d.aiLog && d.aiLog.length ? ' Its AI log has ' + (d.aiLog.length === 1 ? '1 entry' : d.aiLog.length.toLocaleString() + ' entries') + '.' : '') +
         (P.missing(d.files).length ? ' It was saved without ' + (P.missing(d.files).length === 1 ? 'the recording ' : P.missing(d.files).length.toLocaleString() + ' recordings: ') + nameList(P.missing(d.files)) + '. Their codes, times and memos are here, and you can add the recordings after you open the project: choose See codes and times beside each one.' : '');
       $projectOpen.hidden = false;
@@ -642,9 +668,8 @@
       clearProjectOpen();
       fieldError($projectFile, null);
       await render();
-      var opened = 'Project "' + r.project.name + '" opened from its file';
-      if (r.renamedFrom) opened += '. You already have a project called "' + r.renamedFrom + '", so this copy has a new name. Nothing else was changed';
-      say(temporary ? opened + ', but it will be lost when you close this page.' : opened + ' and saved in this browser.', temporary ? 'warn' : 'ok');
+      var opened = 'Project "' + r.project.name + '" opened from its file', renamed = r.renamedFrom ? ' You already have a project called "' + r.renamedFrom + '", so this copy has a new name.' : '';
+      sayAt(r.renamedFrom ? $listMsg : $status, (temporary ? opened + ', but it will be lost when you close this page.' : opened + ' and saved in this browser.') + renamed, temporary ? 'warn' : 'ok');
       return r.project.id;
     }, function (m, kind, e) {
       projectOpenError('marginQDA could not open this project. Nothing was opened, and your other projects were not changed. ' + (e && e.name === 'QuotaExceededError'
@@ -798,21 +823,21 @@
     if (busy || !current) return;
     var projectId = current.id;
     guarded(async function () {
-      say('Preparing "' + current.name + '" as a project file. Please wait.');
+      sayAt($saveMsg, 'Preparing "' + current.name + '" as a project file. Please wait.');
       var exported = await store.exportProject(projectId);
-      if (exported.error) { say(exported.error, 'error'); return; }
+      if (exported.error) { sayAt($saveMsg, exported.error, 'error'); return; }
       if (light) exported.data = await P.withoutRecordings(exported.data);
       var encoded = await P.encodeAsync(exported.data), gone = P.missing(exported.data.files);
-      if (encoded.error) { say(encoded.error, 'error'); return; }
+      if (encoded.error) { sayAt($saveMsg, encoded.error, 'error'); return; }
       var url = URL.createObjectURL(new Blob([encoded.text], { type: 'application/json;charset=utf-8' }));
       var a = el('a', { href: url, download: P.downloadName(exported.data.project.name + (!gone.length ? '' : exported.data.files.some(function (f) { return M.isMedia(f) && !f.missing; }) ? ' (without some recordings)' : ' (without recordings)')), hidden: '' });
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      say('Download started for "' + exported.data.project.name + '". If your browser asks, choose where to save the file. ' + (gone.length ? 'The file has everything except ' + (gone.length === 1 ? 'the recording ' : gone.length.toLocaleString() + ' recordings: ') + nameList(gone) + '. Keep ' + (gone.length === 1 ? 'that recording' : 'those recordings') + ' somewhere safe.' : 'The file holds the whole saved project.'), 'ok');
+      sayAt($saveMsg, 'Download started for "' + exported.data.project.name + '". If your browser asks, choose where to save the file. ' + (gone.length ? 'The file has everything except ' + (gone.length === 1 ? 'the recording ' : gone.length.toLocaleString() + ' recordings: ') + nameList(gone) + '. Keep ' + (gone.length === 1 ? 'that recording' : 'those recordings') + ' somewhere safe.' : 'The file holds the whole saved project.'), 'ok');
     }, function () {
-      say('marginQDA could not make that project file. Try reloading the page, then save it again.', 'error');
+      sayAt($saveMsg, 'marginQDA could not make that project file. Try reloading the page, then save it again.', 'error');
     });
   }
 
@@ -891,9 +916,9 @@
     if (busy || !current) return;
     var projectId = current.id;
     guarded(async function () {
-      say('Preparing "' + current.name + '" as a web page. Please wait.');
+      sayAt($webMsg, 'Preparing "' + current.name + '" as a web page. Please wait.');
       var exported = await store.exportProject(projectId);
-      if (exported.error) { say(exported.error, 'error'); return; }
+      if (exported.error) { sayAt($webMsg, exported.error, 'error'); return; }
       var html = W.createHtml(exported.data);
       var url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
       var a = el('a', { href: url, download: W.downloadName(exported.data.project.name), hidden: '' });
@@ -901,9 +926,9 @@
       a.click();
       a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      say('Download started for "' + exported.data.project.name + '". If your browser asks, choose where to save the file. The web page holds the saved research text, codes and memos.', 'ok');
+      sayAt($webMsg, 'Download started for "' + exported.data.project.name + '". If your browser asks, choose where to save the file. The web page holds the saved research text, codes and memos.', 'ok');
     }, function () {
-      say('marginQDA could not make that web page. Nothing was downloaded. Try reloading the page, then choose Export a web page again.', 'error');
+      sayAt($webMsg, 'marginQDA could not make that web page. Nothing was downloaded. Try reloading the page, then choose Export a web page again.', 'error');
     });
   });
 
@@ -920,7 +945,7 @@
 
   function drawProjectMemo(project) {
     $memoHolder.textContent = '';
-    memoBoxP = memoBox({ id: 'pmemo', key: 'project:' + project.id, label: 'Memo for this project', value: project.memo || '',
+    memoBoxP = memoBox({ id: 'pmemo', key: 'project:' + project.id, label: 'Memo for this project', titled: true, value: project.memo || '',
       hint: 'Your questions, plans and thoughts about the study.', saveLabel: 'Save memo for this project',
       onSave: saveProjectMemo });
     $memoHolder.appendChild(memoBoxP.root);
@@ -943,7 +968,7 @@
       say(temporary
         ? (cleared ? 'Project memo cleared' : 'Project memo changed') + ', but it will be lost when you close this page. You can choose Undo.'
         : (cleared ? 'Project memo cleared.' : 'Project memo saved.') + ' You can choose Undo to take it back.', temporary ? 'warn' : 'ok');
-    }).then(function (res) { if (res === 'bad') box.area.focus(); else box.button.focus(); });
+    }, function (m) { box.setError(m); say(m, 'error'); }).then(function (res) { if (res === 'bad') box.area.focus(); else box.button.focus(); });
   }
 
   $memoUndoBtn.addEventListener('click', function () {
@@ -951,11 +976,11 @@
     var rec = memoUndoRec;
     guarded(async function () {
       var r = await store.setProjectMemo(rec.projectId, rec.before);
-      if (r.error) { clearMemoUndo(); say(r.error, 'error'); return; }
+      if (r.error) { clearMemoUndo(); memoBoxP.setError(r.error); say(r.error, 'error'); return; }
       clearMemoUndo();
       if (current && current.id === rec.projectId) { current = r.project; memoBoxP.setValue(r.project.memo); memoBoxP.setError(null); }
       say('Undone. The project memo is back as it was.' + (temporary ? ' It is held on this page only and will be lost when you close it.' : ''), temporary ? 'warn' : 'ok');
-    }).then(function () { if (memoBoxP) memoBoxP.area.focus(); });
+    }, function (m) { memoBoxP.setError(m); say(m, 'error'); }).then(function () { if (memoBoxP) memoBoxP.area.focus(); });
   });
 
   // ---------- Project screen: transcripts ----------
@@ -972,7 +997,7 @@
     return d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
   }
 
-  function fmtTagged(n, f) { return n + (M.isMedia(f) ? ' coded stretch' + (n === 1 ? '' : 'es') : ' tagged passage' + (n === 1 ? '' : 's')); }
+  function fmtTagged(n, f) { return n + (M.isMedia(f) ? ' coded stretch' + (n === 1 ? '' : 'es') : ' coded passage' + (n === 1 ? '' : 's')); }
 
   function fmtWords(n) { return n.toLocaleString() + (n === 1 ? ' word' : ' words'); }
 
@@ -999,6 +1024,7 @@
     files.forEach(function (f) { names[f.id] = f.name; if (f.timing && f.timing.recordingId) written[f.timing.recordingId] = true; });
     files.forEach(function (f) {
       var li = el('li', { 'data-id': f.id });
+      if (f.missing) li.className = 'gone';
       if (confirmingId === f.id) {
         var g = el('div', { role: 'group', 'aria-label': 'Confirm removing ' + f.name });
         g.appendChild(el('p', { 'class': 'name' }, 'Remove "' + f.name + '" from this project?'));
@@ -1082,6 +1108,8 @@
     } catch (e) { /* ignore: only a request */ }
   }
 
+  // On a phone, what was wrong with a file can be under the edge of the window.
+  function near(box) { if (box.firstChild) box.scrollIntoView({ block: 'nearest' }); }
   function showFileMsgs(problems, notes) {
     $fileMsgs.textContent = '';
     // Several refused files: say the "how to make a .txt file" steps once, not on every line.
@@ -1115,7 +1143,7 @@
         try { bytes = new Uint8Array(await file.arrayBuffer()); }
         catch (e) { problems.push('marginQDA could not read "' + file.name + '". Try adding it again.'); continue; }
         if (T.extension(file.name) !== 'txt') {
-          say(picked.length > 1 ? 'Reading file ' + (i + 1) + ' of ' + picked.length + ': "' + file.name + '". Please wait.'
+          sayAt($fileBusy, picked.length > 1 ? 'Reading file ' + (i + 1) + ' of ' + picked.length + ': "' + file.name + '". Please wait.'
                                 : 'Reading "' + file.name + '". Please wait.');
         }
         var p = await I.prepare(file.name, bytes);
@@ -1151,7 +1179,7 @@
       if (problems.length) summary += ' ' + problems.length + (problems.length === 1 ? ' file' : ' files') +
         ' could not be added. The problems are listed under the file picker.';
       say(summary, (problems.length || temporary || pageNote) ? 'warn' : 'ok');
-    }).then(function () { $file.focus(); });
+    }).then(function () { $file.focus(); near($fileMsgs); });
   });
 
   function showMediaMsgs(problems, notes) {
@@ -1173,7 +1201,7 @@
         var file = picked[i], kind = M.kind(file.name, file.type);
         var pre = M.checkFile(file.name, file.size, file.type);
         if (pre) { problems.push(pre); continue; }
-        say(picked.length > 1 ? 'Checking recording ' + (i + 1) + ' of ' + picked.length + ': "' + file.name + '". Please wait.'
+        sayAt($mediaBusy, picked.length > 1 ? 'Checking recording ' + (i + 1) + ' of ' + picked.length + ': "' + file.name + '". Please wait.'
                               : 'Checking "' + file.name + '". Please wait.');
         try {
           if (M.isPlaylist(await file.slice(0, 512).text())) {
@@ -1211,7 +1239,7 @@
       if (problems.length) summary += ' Some other files were not added.';
       if (problems.length || notes.length) summary += ' See the notes under the recording picker.';
       say(summary, (temporary || problems.length) ? 'warn' : 'ok');
-    }).then(function () { $media.focus(); });
+    }).then(function () { $media.focus(); near($mediaMsgs); });
   });
 
   // The sound of a recording that was left out of its project file. Nothing else about it changes, so its codes stay.
@@ -1223,7 +1251,7 @@
     if (!blob || !id || !project) return;
     var no = null;
     guarded(async function () {
-      say('Checking "' + blob.name + '". Please wait.');
+      sayAt($goneBusy, 'Checking "' + blob.name + '". Please wait.');
       var f = await store.getFile(id), print = f && blob.size === f.bytes ? await M.fingerprint(blob) : '', r;
       if (f && f.missing && print === f.print) {
         if (M.isPlaylist(await blob.slice(0, 512).text())) { no = 'That file is a playlist, not a recording, so it was not added.'; return; }
@@ -1246,19 +1274,19 @@
     });
   });
   // The recording on screen can be played now. Everything that was typed stays as it is.
-  async function recordingBack(words) {
+  async function recordingBack(words, where) {
     var id = reader.showing(), project = current;
     if (!(await reader.recordingBack())) return;
     var f = await store.getFile(id);
     if (f && reader.showing() === id) transcriber.showRecording(project, f);
-    say(words, temporary ? 'warn' : 'ok');
+    sayAt(where || $status, words, temporary ? 'warn' : 'ok');
   }
 
   function doRemove(f) {
     guarded(async function () {
       var r = await store.removeFile(f.id, clearToo);
       confirmingId = null;
-      if (r.error) { await renderFiles(); say(r.error, 'error'); return; }
+      if (r.error) { await renderFiles(); sayAt($filesMsg, r.error, 'error'); return; }
       $readerH.textContent = ''; $readerMeta.textContent = '';   // it may have been the last one read
       undoRec = r.file; undoCodings = r.codings || []; undoMemos = r.memos || [];
       dropDraftsStarting('passage:' + f.id + ':');   // its passages are gone, so are any memos not yet saved for them
@@ -1271,12 +1299,15 @@
       var passages = MarginCoding.countPassages(undoCodings), here = new Set((await store.listFiles(f.projectId)).map(function (x) { return x.id; }));
       var words = (await store.listAiLog(f.projectId)).flatMap(S.wordsFrom).filter(function (x) { return !here.has(x.id); });
       var ofIt = words.some(function (x) { return x.id === f.id; }), ofOthers = words.some(function (x) { return x.id !== f.id; });
-      say('Removed "' + f.name + '"' + (passages ? ' and its ' + fmtTagged(passages, f) : '') +
+      // On the screen, the Undo line says what was removed. What is left in the AI log has to be seen too.
+      var removed = 'Removed "' + f.name + '"' + (passages ? ' and its ' + fmtTagged(passages, f) : '') +
         (undoMemos.length ? (passages ? ', and ' : ' and its ') + (undoMemos.length === 1 ? '1 memo' : undoMemos.length + ' memos') : '') +
-        '. You can choose Undo to put it back.' + (r.cleared ? ' Its words were cleared from ' + (r.cleared === 1 ? '1 entry' : r.cleared.toLocaleString() + ' entries') + ' of the AI log. Undo does not bring those back. ' + COPIES : '') +
+        '. You can choose Undo to put it back.';
+      var log = (r.cleared ? 'Its words were cleared from ' + (r.cleared === 1 ? '1 entry' : r.cleared.toLocaleString() + ' entries') + ' of the AI log. Undo does not bring those back. ' + COPIES : '') +
         (ofIt ? ' The AI log still has words from it, and goes into the saved project file. You can clear them in the AI log.' :
-          r.cleared && ofOthers ? ' The AI log also has words from a transcript you removed before. You can clear them in the AI log.' : ''), 'ok');
-    }).then(function () { if (undoRec) $undoBtn.focus(); });   // after the buttons are enabled again
+          r.cleared && ofOthers ? ' The AI log also has words from a transcript you removed before. You can clear them in the AI log.' : '');
+      if (log) sayAt($filesMsg, log.trim(), '', removed); else say(removed, 'ok');
+    }, function (m, kind) { sayAt($filesMsg, m, kind); }).then(function () { if (undoRec) $undoBtn.focus(); });   // after the buttons are enabled again
   }
 
   $undoBtn.addEventListener('click', function () {
@@ -1284,15 +1315,15 @@
     var rec = undoRec, recCodings = undoCodings, recMemos = undoMemos;
     guarded(async function () {
       var r = await store.restoreFile(rec, recCodings, recMemos);
-      if (r.error) { say(r.error, 'error'); return; }
+      if (r.error) { sayAt($filesMsg, r.error, 'error'); return; }
       clearUndo();
       await renderFiles('read-' + r.file.id);
-      var lostNote = r.lostTags ? ' ' + (r.lostTags === 1 ? '1 tag' : r.lostTags + ' tags') + ' could not come back, because ' +
+      var lostNote = r.lostTags ? ' ' + (r.lostTags === 1 ? '1 coded passage' : r.lostTags + ' coded passages') + ' could not come back, because ' +
         (r.lostTags === 1 ? 'its code was' : 'their codes were') + ' removed in another window.' : '';
-      say('Put "' + rec.name + '" back.' + lostNote +
+      sayAt(lostNote || r.renamed ? $filesMsg : $status, 'Put "' + rec.name + '" back.' + lostNote +
         (r.renamed ? ' Another ' + (M.isMedia(rec) ? 'recording' : 'transcript') + ' had taken that name, so it is now "' + r.file.name + '".' : '') +
         (temporary ? ' It is still held on this page only and will be lost when you close it.' : ''), (temporary || lostNote) ? 'warn' : 'ok');
-    });
+    }, function (m, kind) { sayAt($filesMsg, m, kind); });
   });
 
   document.getElementById('back-home').addEventListener('click', function () { if (!busy) go(''); });
@@ -1347,9 +1378,9 @@
   }
 
   function arrive(heading, announce, moved, note) {
-    if (!moved) { if (note) say(note); return; }
+    if (!moved) { if (note) sayAt($pageMsg, note); return; }
     heading.focus();
-    say(announce + (note ? ' ' + note : ''));
+    if (note) sayAt($pageMsg, note, '', announce); else say(announce);
   }
 
   // What to tell the person when a screen closes with a memo they typed and did not save (it is kept).
@@ -1419,7 +1450,7 @@
     if (!(await reader.open(project, file, function () { return token !== routeToken; }, jump))) return;   // the address changed while waiting
     if (media && !file.missing) transcriber.showRecording(project, file);
     if (!jump) arrive($readerH, (file.missing ? 'Showing the codes and times of "' : media ? 'Playing "' : 'Reading "') + file.name + '".', moved, note);
-    else if (note) say(note);   // a jump puts focus on the passage itself once it is drawn
+    else if (note) sayAt($pageMsg, note);   // a jump puts focus on the passage itself once it is drawn
   }
 
   // The codebook on its own, without a transcript.
@@ -1468,7 +1499,7 @@
     document.title = 'Ask your data – marginQDA';   // never the question
     var there = await asker.show(project, id, n);
     if (!there || token !== routeToken) return;
-    if (there === 'placed') { if (note) say(note); return; }
+    if (there === 'placed') { if (note) sayAt($pageMsg, note); return; }
     var old = id !== 'new' && !document.getElementById('qa-result').hidden;
     arrive(document.getElementById(old ? 'qa-r-h' : 'qa-h'), old ? 'Your question opened.' : 'Ask your data opened.', moved, note);
   }
@@ -1485,7 +1516,7 @@
     document.title = 'Find themes – marginQDA';
     var there = await themer.show(project, key);
     if (!there || token !== routeToken) return;
-    if (there === 'placed') { if (note) say(note); return; }
+    if (there === 'placed') { if (note) sayAt($pageMsg, note); return; }
     arrive(document.getElementById('th-h'), 'Find themes opened.', moved, note);
   }
 
@@ -1517,7 +1548,7 @@
       dropDraft('project:' + r.project);
       history.replaceState(null, '', location.pathname + location.search);
       await showHome(false);
-      say('That project could not be found. It may be in a different browser.', 'error');
+      sayAt($pageMsg, 'That project could not be found. It may be in a different browser.', 'error');
       return;
     }
     if (r.ai) return showAi(project, r.ai, moved, r.file, r.ask ? 'ask' : r.themes ? 'themes' : null);
@@ -1539,7 +1570,7 @@
       }
       history.replaceState(null, '', location.pathname + location.search + '#project=' + project.id);
       await showProject(project, false);
-      say('That recording or transcript could not be found.', 'error');
+      sayAt($pageMsg, 'That recording or transcript could not be found.', 'error');
       return;
     }
     await showProject(project, moved, r.view);
@@ -1554,7 +1585,7 @@
     // An address the app does not know (a stray link, for example) changes nothing.
     var h = location.hash.replace(/^#/, '');
     if (h && !new URLSearchParams(h).has('project') && !new URLSearchParams(h).has('ai')) return;
-    route(true).catch(function () { say('marginQDA could not open that. Try reloading the page.', 'error'); });
+    route(true).catch(function () { sayAt($pageMsg, 'marginQDA could not open that. Try reloading the page.', 'error'); });
   });
 
   async function start() {
@@ -1573,13 +1604,15 @@
       say('Projects will not be kept.', 'error');
       return;
     }
+    say('');
     try {
       await route(false);
     } catch (e) {
       try { history.replaceState(null, '', location.pathname + location.search); await showHome(false); } catch (e2) { /* the message below still tells the person */ }
-      say('marginQDA could not open that. Try reloading the page.', 'error');
+      sayAt($pageMsg, 'marginQDA could not open that. Try reloading the page.', 'error');
       return;
     }
+    if (lastPlace === $pageMsg) return;   // it says what went wrong with the address
     if (!$home.hidden) {
       var n = $list.children.length;
       say(n ? n + (n === 1 ? ' project' : ' projects') + ' loaded.' : '');

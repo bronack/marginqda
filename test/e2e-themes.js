@@ -37,7 +37,7 @@ async function e2eThemes(browser, url, label, origin, external, isLocal) {
   await page.getByText('Project "Themes" opened.').waitFor();
   await page.locator('#ai-project-themes').click();
   await focused('#th-h');
-  await see('#th-empty', 'You need at least two codes with tagged passages first.');
+  await see('#th-empty', 'You need at least two codes with coded passages first.');
   await page.locator('#th-back').click();
   await page.getByLabel('Add a transcript (.txt, .docx or PDF)').setInputFiles([['anna.txt', ANNA], ['ben.txt', BEN]].map(([name, t]) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(t) })));
   await page.getByRole('button', { name: 'Read ben.txt' }).waitFor();
@@ -68,7 +68,7 @@ async function e2eThemes(browser, url, label, origin, external, isLocal) {
   await page.reload();
   await page.locator('#ai-now-back', { hasText: 'Return to the themes' }).click();
   await see('#th-where', 'Nothing leaves this computer.');
-  await see('#th-plan', 'The AI will read 3 codes and 5 tagged passages. These codes have no tagged words in a transcript, so they are left out: “Unused”.');
+  await see('#th-plan', 'The AI will read 3 codes and 5 coded passages. These codes have no coded words in a transcript, so they are left out: “Unused”.');
 
   // ----- stop -----
   net.hold = true;
@@ -153,8 +153,8 @@ async function e2eThemes(browser, url, label, origin, external, isLocal) {
   await page.getByRole('button', { name: 'Read anna.txt' }).click();
   const row = page.locator('#code-list > li', { hasText: 'Getting there is hard' }).first();
   await row.locator('.under', { hasText: '3 passages in the codes under it' }).first().waitFor();
-  await page.getByRole('button', { name: 'See passages tagged with Getting there is hard' }).click();
-  await see('#code-passages-h', 'Passages tagged with "Getting there is hard" or a code under it');
+  await page.getByRole('button', { name: 'See passages coded with Getting there is hard' }).click();
+  await see('#code-passages-h', 'Passages coded with "Getting there is hard" or a code under it');
   assert.equal(await page.locator('#code-passages-list li').count(), 3);
   await page.locator('#back-project').click();
 

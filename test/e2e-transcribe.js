@@ -337,7 +337,7 @@ module.exports = async function t11(browser, url, label, origin, external, isLoc
   await page.locator('#tag-btn').click();
   await page.locator('#tag-new').fill('Study space');
   await page.locator('#tag-new-btn').click();
-  await page.locator('#tag-form').getByText('Code "Study space" added and ticked.').waitFor();
+  await page.locator('#tag-form').getByText('Code "Study space" added and selected.').waitFor();
   await page.locator('#tag-apply').click();
   await page.locator('#text mark.coded').waitFor();
   await page.locator('#text mark.coded').focus();
@@ -408,7 +408,7 @@ module.exports = async function t11(browser, url, label, origin, external, isLoc
   const other = await openPage(ctx, page.url());
   await other.locator('#text p').nth(1).waitFor();
   await correct(fixed);
-  await other.locator('#status').getByText('was changed in another marginQDA tab').waitFor();
+  await other.locator('#page-msg').getByText('was changed in another marginQDA tab').waitFor();
   assert.equal(await other.locator('#text p').nth(1).textContent(), fixed);
   assert.equal(await other.locator('#text mark.coded').textContent(), 'library is where I study');
   await other.close();

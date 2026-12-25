@@ -189,11 +189,11 @@ const blocks = {
     await page.locator('#passage-memos summary').click();
     await box().fill('Typed, not saved.');
     await correct(other, 1, 'Well, the big library is where I study most evenings now.');
-    await page.locator('#status').getByText('was changed in another marginQDA tab').waitFor();
+    await page.locator('#page-msg').getByText('was changed in another marginQDA tab').waitFor();
     await box().waitFor();
     assert.equal(await box().inputValue(), 'Typed, not saved.');
     assert.equal(await page.locator('#passage-quote').textContent(), '“I study”');
-    await page.locator('#status').getByText('still here').waitFor();
+    await page.locator('#page-msg').getByText('still here').waitFor();
     // closed, and changed while this tab is on another screen
     await page.locator('#passage-close').click();
     await page.locator('#back-project').click();
@@ -210,7 +210,7 @@ const blocks = {
     await other.getByRole('button', { name: /^Remove code/ }).click();
     await other.locator('#text mark.coded').waitFor({ state: 'detached' });
     await correct(other, 1, 'Gone entirely.');
-    await page.locator('#status').getByText('on the whole line').waitFor();
+    await page.locator('#page-msg').getByText('on the whole line').waitFor();
     await box().waitFor();
     assert.equal(await box().inputValue(), 'Typed, not saved.');
     assert.equal(await page.locator('#passage-quote').textContent(), '“Gone entirely.”');

@@ -6,7 +6,7 @@
   // d: { store(), busy(), go(hash), project() }
   function create(d) {
     function $(id) { return document.getElementById(id); }
-    var $bar = $('bar'), $foot = $('foot'), $quick = $('quick'), $menu = $('menu-btn'), html = document.documentElement;
+    var $bar = $('bar'), $msg = $('page-msg'), $foot = $('foot'), $quick = $('quick'), $menu = $('menu-btn'), html = document.documentElement;
     var MENU = { files: 'home', memo: 'home', export: 'export', reader: 'code', codes: 'code', words: 'code', ask: 'explore', themes: 'explore', ailog: 'explore', ai: 'home' };
     var NAV = { files: 'nav-files', reader: 'nav-files', words: 'nav-files', memo: 'nav-memo', export: 'nav-export', codes: 'nav-codes', ask: 'ai-project-ask', themes: 'ai-project-themes', ailog: 'ai-project-log', ai: 'ai-project-open' };
     var next = null, asked = 0, on = null;   // on: the project in the panel. next: what a tool leads to, for when its screen is there
@@ -14,11 +14,12 @@
     // How much of the window the bars take, so that nothing that scrolls into view ends up behind them.
     function measure() {
       function high(e) { return e.getClientRects().length && getComputedStyle(e).position === 'sticky' ? e.offsetHeight : 0; }
-      html.style.setProperty('--bar', high($bar) + 'px');
+      html.style.setProperty('--tools', high($bar) + 'px');
+      html.style.setProperty('--bar', high($bar) + high($msg) + 'px');
       html.style.setProperty('--foot', high($foot) + 'px');
       html.style.setProperty('--quick', high($quick) + 'px');
     }
-    if (root.ResizeObserver) { var watch = new ResizeObserver(measure); watch.observe($bar); watch.observe($foot); watch.observe($quick); }
+    if (root.ResizeObserver) { var watch = new ResizeObserver(measure); watch.observe($bar); watch.observe($msg); watch.observe($foot); watch.observe($quick); }
     root.addEventListener('resize', measure);
 
     function pickMenu(name) {

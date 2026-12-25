@@ -42,7 +42,7 @@ module.exports = async function t08(browser, url, label, origin, external, isLoc
   assert.equal(await page.locator('#pmemo').inputValue(), 'The saved project memo.\n<script>window.__t08Pwned=1<\/script>');
   await page.locator('#pmemo').fill('This draft is not saved and must not be exported.');
   await page.locator('#nav-export').click();
-  await page.locator('#status', { hasText: 'Your memo on this project is not saved yet.' }).waitFor();
+  await page.locator('#page-msg', { hasText: 'Your memo on this project is not saved yet.' }).waitFor();
   await page.getByRole('heading', { name: 'Download a report or data files' }).waitFor();
   await page.getByText('The Word report also has the AI log.').waitFor();
   await page.getByText('Before you paste one into an AI, check that your research allows it.').waitFor();

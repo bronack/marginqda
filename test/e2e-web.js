@@ -51,7 +51,7 @@ module.exports = async function t07(browser, url, label, origin, external, isLoc
   const exportPath = '/tmp/margin-t07-' + process.pid + '-' + (label === 'file://' ? 'file' : 'http') + '.html';
   await download.saveAs(exportPath);
   await source.getByText('Download started for "Web study"').waitFor();
-  assert.ok(!/web page saved|file saved/i.test(await source.getByRole('status').textContent()));
+  assert.ok(!/web page saved|file saved/i.test(await source.locator('#export-web-msg').textContent()));
 
   // A failure says that nothing was downloaded; it never claims an export was saved.
   await source.evaluate(() => { window.MarginWebExport.createHtml = () => { throw new Error('forced'); }; });

@@ -325,7 +325,7 @@ async function t09(page, url, label) {
   const picker = page.getByLabel('Add a transcript (.txt, .docx or PDF)');
   const accept = await picker.getAttribute('accept');
   assert.ok(accept.includes('.txt') && accept.includes('.docx') && accept.includes('.pdf'));
-  await page.getByText('Your files stay on this computer.').waitFor();
+  await page.getByText('They stay on this computer.').waitFor();
 
   // A real Word transcript: heading, paragraphs, an ampersand and a Shift+Enter line break.
   // Hold the reader briefly so the progress announcement can be checked before completion.
@@ -337,7 +337,7 @@ async function t09(page, url, label) {
     };
   });
   await picker.setInputFiles(fx('report.docx'));
-  await page.locator('#status').getByText('Reading "report.docx". Please wait.').waitFor();
+  await page.locator('#file-busy').getByText('Reading "report.docx". Please wait.').waitFor();
   assert.equal(await picker.isDisabled(), true, 'other actions wait while a document is read');
   await page.evaluate(() => window.__t09ReleaseRead());
   await page.getByText('Added "report.docx" (38 words).').waitFor();
@@ -635,7 +635,7 @@ async function t03(page, url, label, origin) {
   await page.getByText('Your codebook is empty. Type a name above and choose Add code.').waitFor();
   assert.equal(await page.locator('#codebook-sum').textContent(), 'Codebook (0 codes)');
   // tagging with nothing picked is kind, and says it beside the controls
-  await page.getByRole('button', { name: 'Tag this passage' }).click();
+  await page.getByRole('button', { name: 'Code this passage' }).click();
   await page.locator('#coding-msg').getByText('Pick a passage first.').waitFor();
   assert.equal(await page.locator('#tag-form').isVisible(), false);
   assert.ok(await focused(page, '#text'), 'focus goes to the text so the person can pick');
@@ -663,7 +663,7 @@ async function t03(page, url, label, origin) {
   assert.ok((await live(page)).includes('“mostly for the quiet.”'), 'readout shows the trimmed passage: ' + await live(page));
   assert.ok(!/Pick a passage first/.test(await page.locator('#coding-msg').textContent()), 'the old "Pick a passage first" goes once a passage is picked');
   assert.ok(await page.locator('#mark-key').isVisible() && /wavy/.test(await page.locator('#mark-key').textContent()), 'a legend says what the underlines mean');
-  await page.getByRole('button', { name: 'Tag this passage' }).click();
+  await page.getByRole('button', { name: 'Code this passage' }).click();
   assert.equal((await page.locator('#tag-quote').textContent()), '“mostly for the quiet.”');
   // Escape cancels and focus goes back to the button
   await page.keyboard.press('Escape');
@@ -672,7 +672,7 @@ async function t03(page, url, label, origin) {
   assert.equal(await page.locator('#text mark').count(), 0, 'cancel changes nothing');
   assert.equal(await idbCount(page, 'codings'), 0);
   // apply with nothing ticked: kind error, panel stays
-  await page.getByRole('button', { name: 'Tag this passage' }).click();
+  await page.getByRole('button', { name: 'Code this passage' }).click();
   await page.locator('#tag-form').getByRole('button', { name: 'Apply codes' }).click();
   await page.getByText('Please choose at least one code, or type a new code name.').waitFor();
   assert.equal(await page.locator('#tag-form').isVisible(), true);
@@ -686,22 +686,22 @@ async function t03(page, url, label, origin) {
   assert.ok(!/saved/i.test(await page.locator('#coding-msg').textContent()));
   // 2. a real drag
   await dragOver(page, 'The cost of parking is a worry.');
-  await page.getByRole('button', { name: 'Tag this passage' }).click();
+  await page.getByRole('button', { name: 'Code this passage' }).click();
   await applyInPanel(page, ['Cost']);
   await page.locator('#code-list li', { hasText: 'Cost' }).getByText('1 passage', { exact: true }).waitFor();
   // 3. a passage that crosses nothing special, and a brand new code made inside the panel with its own button
   await selectInText(page, 'The staff know me by name now.');
-  await page.getByRole('button', { name: 'Tag this passage' }).click();
+  await page.getByRole('button', { name: 'Code this passage' }).click();
   await page.locator('#tag-form').getByLabel('Or make a new code').fill('quiet');
   await page.locator('#tag-form').getByRole('button', { name: 'Add code' }).click();
   // in the tagging panel, a typed name that is already a code ticks that code (changed from a refusal, on request)
-  await page.locator('#tag-form').getByText('You already have the code "Quiet", so it is ticked.').waitFor();
+  await page.locator('#tag-form').getByText('You already have the code "Quiet", so it is selected.').waitFor();
   assert.equal(await page.locator('#tag-form').getByLabel('Quiet', { exact: true }).isChecked(), true);
   assert.equal(await page.getByLabel('Or make a new code').getAttribute('aria-invalid'), null);
   await page.locator('#tag-form').getByLabel('Quiet', { exact: true }).uncheck();
   await page.locator('#tag-form').getByLabel('Or make a new code').fill('Support');
   await page.keyboard.press('Enter');   // Enter in the new-code field adds the code, it does not apply
-  await page.locator('#tag-form').getByText('Code "Support" added and ticked.').waitFor();
+  await page.locator('#tag-form').getByText('Code "Support" added and selected.').waitFor();
   assert.equal(await page.locator('#tag-form').isVisible(), true);
   assert.equal(await page.locator('#tag-form').getByLabel('Support', { exact: true }).isChecked(), true);
   await page.locator('#tag-form').getByRole('button', { name: 'Apply codes' }).click();
@@ -745,7 +745,7 @@ async function t03(page, url, label, origin) {
   await page.locator('#pick-live').getByText('Sentence 4 of 9').waitFor();
   await page.keyboard.press('Shift+ArrowDown');
   await page.locator('#pick-live').getByText('Sentences 4 to 5 of 9, 16 words').waitFor();
-  assert.ok((await live(page)).includes('Already tagged: Support.'), 'says what is already on it: ' + await live(page));
+  assert.ok((await live(page)).includes('Already coded: Support.'), 'says what is already on it: ' + await live(page));
   await page.keyboard.press('Shift+ArrowUp');
   await page.locator('#pick-live').getByText('Sentence 4 of 9').waitFor();
   await page.keyboard.press('Shift+ArrowDown');
@@ -777,7 +777,7 @@ async function t03(page, url, label, origin) {
   for (const [name, count] of [['Cost', 2], ['Quiet', 2], ['Support', 2], ['Worry', 1]]) {
     await page.locator('#code-list li .name', { hasText: new RegExp('^' + name + '$') }).click();
     await page.locator('#code-passages-panel').waitFor({ state: 'visible' });
-    assert.equal(await page.locator('#code-passages-h').textContent(), 'Passages tagged with "' + name + '"');
+    assert.equal(await page.locator('#code-passages-h').textContent(), 'Passages coded with "' + name + '"');
     assert.equal(await page.locator('#code-passages-list li').count(), count, name + ' passage count');
     assert.match(await page.locator('#code-passages-summary').textContent(), new RegExp('Showing ' + count + ' passage'));
     assert.ok(await focused(page, '#code-passages-h'), 'focus moves into the code passages panel');
@@ -786,7 +786,7 @@ async function t03(page, url, label, origin) {
       await row.getByRole('button', { name: /^Go to passage in coding\.txt: / }).click();
       await page.locator('#code-passages-panel').waitFor({ state: 'hidden' });
       await page.waitForFunction(() => document.activeElement.matches('mark.coded') && document.activeElement.textContent.includes('The cost of parking is a worry.'));
-      await page.locator('#coding-msg').getByText('Moved to the passage tagged with "Cost".').waitFor();
+      await page.locator('#coding-msg').getByText('Moved to the passage coded with "Cost".').waitFor();
     } else {
       await page.locator('#code-passages-close').click();
       await page.locator('#code-passages-panel').waitFor({ state: 'hidden' });
@@ -797,7 +797,7 @@ async function t03(page, url, label, origin) {
   await page.getByText('All keys, and buttons for picking').click();
   await page.getByRole('button', { name: 'Clear the passage' }).click();
   await page.locator('#pick-live').getByText('Passage cleared.').waitFor();
-  await page.getByRole('button', { name: 'Move up a sentence' }).click();   // carries on from the last tagged passage (sentence 8)
+  await page.getByRole('button', { name: 'Move up a sentence' }).click();   // carries on from the last coded passage (sentence 8)
   await page.locator('#pick-live').getByText('Sentence 7 of 9').waitFor();
   await page.getByRole('button', { name: 'Extend down a sentence' }).click();
   await page.locator('#pick-live').getByText('Sentences 7 to 8 of 9').waitFor();
@@ -812,10 +812,10 @@ async function t03(page, url, label, origin) {
   const marks = page.locator('#text mark.coded');
   assert.ok(await marks.count() >= 6, 'coded pieces on the page: ' + await marks.count());
   const dby = await marks.evaluateAll(ms => ms.map(m => m.getAttribute('aria-describedby').split(' ').map(id => document.getElementById(id) && document.getElementById(id).textContent).join(' ')));
-  assert.ok(dby.every(t => /Tagged with /.test(t)), 'every coded passage has a spoken description: ' + dby);
-  assert.ok(dby.some(t => t === 'Tagged with Quiet. Tagged with Cost. Tagged with Support.' || /Support/.test(t) && /Quiet/.test(t) && /Cost/.test(t)), 'the three-code piece names all three codes: ' + dby);
+  assert.ok(dby.every(t => /Coded with /.test(t)), 'every coded passage has a spoken description: ' + dby);
+  assert.ok(dby.some(t => t === 'Coded with Quiet. Coded with Cost. Coded with Support.' || /Support/.test(t) && /Quiet/.test(t) && /Cost/.test(t)), 'the three-code piece names all three codes: ' + dby);
   assert.equal(await marks.first().getAttribute('tabindex'), '0');
-  assert.equal(await page.getByRole('button', { name: 'Tag this passage' }).count(), 1);
+  assert.equal(await page.getByRole('button', { name: 'Code this passage' }).count(), 1);
   assert.equal(await page.locator('#text').getAttribute('aria-label'), 'Transcript text');
   // each coded passage is also marked by style, not just color: underline
   const deco = await marks.first().evaluate(m => getComputedStyle(m).textDecorationLine);
@@ -895,11 +895,11 @@ async function t03(page, url, label, origin) {
   assert.ok(await page.evaluate(() => document.activeElement.matches('mark.coded')), 'focus returns to a coded passage');
   // put Support back with Tag again (the undo for a tag)
   await selectInText(page, 'The staff know me by name now.');
-  await page.getByRole('button', { name: 'Tag this passage' }).click();
+  await page.getByRole('button', { name: 'Code this passage' }).click();
   await applyInPanel(page, ['Support']);
   assert.equal(await page.locator('#coding-undo').isVisible(), true);
   await page.getByRole('button', { name: /^Undo/ }).click();
-  await page.locator('#coding-msg').getByText('The tags are removed from the passage.').waitFor();
+  await page.locator('#coding-msg').getByText('The codes are removed from the passage.').waitFor();
   assert.deepEqual(await codeRows(page), ['Cost=2 passages', 'Quiet=2 passages', 'Support=1 passage', 'Worry=1 passage']);
   assert.equal(await idbCount(page, 'codings'), 6);
 
@@ -910,11 +910,11 @@ async function t03(page, url, label, origin) {
   await page.getByRole('button', { name: 'Read second.txt' }).click();
   await page.waitForFunction(() => !document.getElementById('text').hasAttribute('aria-busy') && document.querySelectorAll('#text p').length === 1);
   await dragOver(page, 'Parking downtown costs too much for students.', SECOND_TEXT);
-  await page.getByRole('button', { name: 'Tag this passage' }).click();
+  await page.getByRole('button', { name: 'Code this passage' }).click();
   await applyInPanel(page, ['Cost']);
   await page.locator('#code-list li', { hasText: 'Cost' }).getByText('3 passages', { exact: true }).waitFor();
   // keyboard only: Enter opens, Escape closes, focus goes back to the code
-  await page.getByRole('button', { name: 'See passages tagged with Cost' }).focus();
+  await page.getByRole('button', { name: 'See passages coded with Cost' }).focus();
   await page.keyboard.press('Enter');
   await page.locator('#code-passages-panel').waitFor({ state: 'visible' });
   assert.ok(await focused(page, '#code-passages-h'));
@@ -924,20 +924,20 @@ async function t03(page, url, label, origin) {
   assert.equal(await page.locator('#code-passages-panel').isVisible(), false, 'the code passages panel closed');
   await page.keyboard.press('Escape');
   await page.locator('#passage-panel').waitFor({ state: 'hidden' });
-  await page.getByRole('button', { name: 'See passages tagged with Cost' }).focus();
+  await page.getByRole('button', { name: 'See passages coded with Cost' }).focus();
   await page.keyboard.press('Enter');
   await page.locator('#code-passages-panel').waitFor({ state: 'visible' });
   await page.keyboard.press('Escape');
   await page.locator('#code-passages-panel').waitFor({ state: 'hidden' });
-  assert.ok(await page.evaluate(() => document.activeElement.getAttribute('aria-label') === 'See passages tagged with Cost'), 'Escape returns focus to the code');
+  assert.ok(await page.evaluate(() => document.activeElement.getAttribute('aria-label') === 'See passages coded with Cost'), 'Escape returns focus to the code');
   // the list spans both transcripts, grouped by transcript
-  await page.getByRole('button', { name: 'See passages tagged with Cost' }).click();
+  await page.getByRole('button', { name: 'See passages coded with Cost' }).click();
   assert.deepEqual(await page.locator('#code-passages-list li .meta').allTextContents(), ['Transcript: coding.txt', 'Transcript: coding.txt', 'Transcript: second.txt']);
   // jump into the other transcript: focus lands on the passage, not the heading
   await page.locator('#code-passages-list li', { hasText: 'The cost of parking is a worry.' }).getByRole('button', { name: /^Go to passage in coding\.txt: / }).click();
   await page.getByRole('heading', { name: 'coding.txt' }).waitFor();
   await page.waitForFunction(() => document.activeElement.matches('mark.coded') && document.activeElement.textContent.includes('The cost of parking is a worry.'));
-  await page.locator('#coding-msg').getByText('Moved to the passage tagged with "Cost".').waitFor();
+  await page.locator('#coding-msg').getByText('Moved to the passage coded with "Cost".').waitFor();
   await page.waitForTimeout(300);   // nothing pulls focus away after the drawing ends
   assert.ok(await page.evaluate(() => document.activeElement.matches('mark.coded')), 'focus stays on the passage');
   assert.ok(!/coding=|at=/.test(page.url()), 'the jump leaves nothing in the address: ' + page.url());
@@ -947,7 +947,7 @@ async function t03(page, url, label, origin) {
   assert.ok(!/could not be found/.test(await page.locator('#coding-msg').textContent()));
   // a coding id in the address that is not a real coding: a kind message, focus on the heading
   await page.evaluate(() => { location.hash = location.hash + '&coding=__proto__'; });
-  await page.locator('#coding-msg').getByText('That tagged passage could not be found in this transcript. It may have been removed.').waitFor();
+  await page.locator('#coding-msg').getByText('That coded passage could not be found in this transcript. It may have been removed.').waitFor();
   assert.ok(await focused(page, '#reader-h'), 'a failed jump starts at the heading');
   assert.ok(!/coding=/.test(page.url()));
   // put things back: remove second.txt, open coding.txt again
@@ -963,9 +963,9 @@ async function t03(page, url, label, origin) {
   await page.getByRole('button', { name: 'Back to project' }).click();
   await page.getByRole('heading', { name: 'Coding study' }).waitFor();
   await page.getByRole('button', { name: 'Remove coding.txt' }).click();
-  await page.getByText('Its 5 tagged passages will be removed with it.').waitFor();   // 6 codings on 5 passages: one passage has two codes
+  await page.getByText('Its 5 coded passages will be removed with it.').waitFor();   // 6 codings on 5 passages: one passage has two codes
   await page.getByRole('button', { name: 'Yes, remove it' }).click();
-  await page.getByText('Removed "coding.txt" and its 5 tagged passages.').waitFor();
+  await page.getByText('Removed "coding.txt" and its 5 coded passages.').waitFor();
   assert.equal(await idbCount(page, 'codings'), 0, 'codings are gone with the transcript');
   assert.ok(await idbCount(page, 'codes') >= 4, 'codes are kept');
   // two tabs adding the same code name at the same moment make one code: two separate database connections race
@@ -992,11 +992,11 @@ async function t03(page, url, label, origin) {
   assert.deepEqual(await codeRows(page), ['Cost=0 passages', 'Quiet=0 passages', 'Support=0 passages', 'Worry=0 passages']);
   // code one passage, then remove the transcript and undo in the same visit
   await selectInText(page, 'mostly for the quiet.');
-  await page.getByRole('button', { name: 'Tag this passage' }).click();
+  await page.getByRole('button', { name: 'Code this passage' }).click();
   await applyInPanel(page, ['Quiet', 'Worry']);
   await page.getByRole('button', { name: 'Back to project' }).click();
   await page.getByRole('button', { name: 'Remove coding.txt' }).click();
-  await page.getByText('Its 1 tagged passage will be removed with it.').waitFor();   // one passage with two codes counts once
+  await page.getByText('Its 1 coded passage will be removed with it.').waitFor();   // one passage with two codes counts once
   await page.getByRole('button', { name: 'Yes, remove it' }).click();
   await page.locator('#undo').waitFor({ state: 'visible' });
   assert.equal(await idbCount(page, 'codings'), 0);
@@ -1022,7 +1022,7 @@ async function t03(page, url, label, origin) {
   // ----- fix round 1 -----
   // 1. The tagging panel tags the passage it shows, even if the selection changes while it is open.
   await selectInText(page, 'The staff know me by name now.');
-  await page.getByRole('button', { name: 'Tag this passage' }).click();
+  await page.getByRole('button', { name: 'Code this passage' }).click();
   assert.equal(await page.locator('#tag-quote').textContent(), '“The staff know me by name now.”');
   await selectInText(page, 'Interviewer: What would make it better?');   // a drag elsewhere while the panel is open
   assert.equal(await page.locator('#tag-quote').textContent(), '“The staff know me by name now.”', 'the panel still shows its own passage');
@@ -1037,7 +1037,7 @@ async function t03(page, url, label, origin) {
   await page.getByRole('button', { name: 'Clear the passage' }).click();
   // a click in the text while the panel is open: the passage still gets tagged
   await selectInText(page, 'A cafe would be nice too.');
-  await page.getByRole('button', { name: 'Tag this passage' }).click();
+  await page.getByRole('button', { name: 'Code this passage' }).click();
   await page.locator('#text p').nth(2).click({ position: { x: 3, y: 3 } });   // collapses the selection
   await page.waitForTimeout(400);
   assert.equal(await page.locator('#tag-quote').textContent(), '“A cafe would be nice too.”');
@@ -1096,7 +1096,7 @@ async function t03(page, url, label, origin) {
   await page.locator('#code-list li .name').filter({ hasText: evil }).waitFor();
   await page.getByText('Code "' + evil + '" added to the codebook.').waitFor();
   await selectInText(page, 'The staff know me by name now.');
-  await page.getByRole('button', { name: 'Tag this passage' }).click();
+  await page.getByRole('button', { name: 'Code this passage' }).click();
   await page.locator('#tag-form').getByLabel(evil, { exact: true }).check();
   await page.locator('#tag-form').getByRole('button', { name: 'Apply codes' }).click();
   await page.locator('#tag-form').waitFor({ state: 'hidden' });
@@ -1107,7 +1107,7 @@ async function t03(page, url, label, origin) {
   await page.locator('#passage-panel').getByText(evil).first().waitFor();
   await page.getByRole('button', { name: 'Remove code ' + evil + ' from this passage' }).waitFor();
   const descs = await page.locator('#coding-descs').textContent();
-  assert.ok(descs.includes('Tagged with ' + evil + '.'), 'the spoken description holds it as text');
+  assert.ok(descs.includes('Coded with ' + evil + '.'), 'the spoken description holds it as text');
   assert.equal(await page.locator('#reader img, #reader script').count(), 0, 'no element was made from the code name');
   assert.equal(await page.evaluate(() => window.__pwned), undefined);
   await page.keyboard.press('Escape');
@@ -1131,10 +1131,10 @@ async function t03(page, url, label, origin) {
   // the same in the tagging panel: Add code there is undoable too
   await selectInText(page, 'Interviewer: What would make it better?');
   assert.equal(await page.locator('#code-msg').textContent(), '', 'picking a passage clears the "Code added" line');
-  await page.getByRole('button', { name: 'Tag this passage' }).click();
+  await page.getByRole('button', { name: 'Code this passage' }).click();
   await page.locator('#tag-form').getByLabel('Or make a new code').fill('Panel code');
   await page.locator('#tag-form').getByRole('button', { name: 'Add code' }).click();
-  await page.locator('#tag-form').getByText('Code "Panel code" added and ticked.').waitFor();
+  await page.locator('#tag-form').getByText('Code "Panel code" added and selected.').waitFor();
   await page.getByRole('button', { name: /^Undo/ }).click();
   await page.locator('#coding-msg').getByText('The code "Panel code" is removed from the codebook.').waitFor();
   assert.equal(await page.locator('#tag-form').getByLabel('Panel code', { exact: true }).count(), 0, 'it leaves the panel too');
@@ -1171,7 +1171,7 @@ async function t03(page, url, label, origin) {
   await page.waitForFunction(() => !document.getElementById('text').hasAttribute('aria-busy') && document.querySelectorAll('#text p').length === 1);
   await dragOver(page, '安静', ZH);
   assert.equal((await page.evaluate(() => getSelection().toString())).trim(), '安静');
-  await page.getByRole('button', { name: 'Tag this passage' }).click();
+  await page.getByRole('button', { name: 'Code this passage' }).click();
   assert.equal(await page.locator('#tag-quote').textContent(), '“安静”', 'the two characters, not the line');
   await page.locator('#tag-form').getByLabel('Cost', { exact: true }).check();
   await page.locator('#tag-form').getByRole('button', { name: 'Apply codes' }).click();
@@ -1405,7 +1405,7 @@ async function t05(page, url, label) {
   await makeCode(page, 'Cost');
   await makeCode(page, 'Parking');
   await selectInText(page, 'The cost of parking is a worry.');
-  await page.getByRole('button', { name: 'Tag this passage' }).click();
+  await page.getByRole('button', { name: 'Code this passage' }).click();
   await applyInPanel(page, ['Cost', 'Parking']);
   await page.locator('#coding-msg').getByText('with Cost and Parking.').waitFor();
 
@@ -1650,7 +1650,7 @@ async function t05(page, url, label) {
   // code it again: the same memo is shown once, with two codes
   assert.equal(await page.locator('#passage-h').textContent(), 'This passage');
   await selectInText(page, PASSAGE);
-  await page.getByRole('button', { name: 'Tag this passage' }).click();
+  await page.getByRole('button', { name: 'Code this passage' }).click();
   await applyInPanel(page, ['Cost', 'Parking']);
   assert.equal(await page.locator('#text mark.memo-only').count(), 0, 'a coded passage is a coded mark');
   const withMemo = page.locator('#text mark.memo-end', { hasText: PASSAGE });
@@ -1726,7 +1726,7 @@ async function t05(page, url, label) {
   assert.equal(await asksBeforeLeaving(page), true, 'typed text is kept');
   // leaving the transcript with the panel open says the memo is kept
   await page.getByRole('button', { name: 'Close this transcript' }).click();
-  await page.locator('#status').getByText('Your memo on a passage is not saved yet. It is kept for now.').waitFor();
+  await page.locator('#page-msg').getByText('Your memo on a passage is not saved yet. It is kept for now.').waitFor();
   assert.equal(await asksBeforeLeaving(page), true);
   // removing the transcript takes its passage memos and its drafts; the question says so
   await page.getByRole('button', { name: 'Remove coding.txt' }).click();
@@ -2017,7 +2017,7 @@ async function t06(browser, url, label, origin, external) {
   const portablePath = '/tmp/margin-t06-' + process.pid + '-' + (label === 'file://' ? 'file' : 'http') + '.json';
   await download.saveAs(portablePath);
   await source.getByText('Download started for "Portable study"').waitFor();
-  assert.ok(!/file saved|project file saved/i.test(await source.getByRole('status').textContent()), 'a started download is not called saved');
+  assert.ok(!/file saved|project file saved/i.test(await source.locator('#save-msg').textContent()), 'a started download is not called saved');
   const json = fs.readFileSync(portablePath, 'utf8');
   const doc = JSON.parse(json);
   assert.equal(doc.format, 'margin-qda-project');
@@ -2051,7 +2051,7 @@ async function t06(browser, url, label, origin, external) {
   await restored.locator('#project-open-confirm').waitFor({ state: 'visible' });
   assert.ok(await focusArrives(restored, '#project-open-h'));
   assert.equal(await restored.locator('#project-open-summary').textContent(),
-    '"Portable study" has 2 transcripts, 2 codes, 1 tagged passage, and 1 passage memo.');   // one passage with two codes counts once, as everywhere else
+    '"Portable study" has 2 transcripts, 2 codes, 1 coded passage, and 1 passage memo.');   // one passage with two codes counts once, as everywhere else
   assert.equal((await idbAll(restored, 'projects')).length, 0, 'reviewing the file saves nothing');
   await restored.keyboard.press('Escape');
   await restored.getByText('Cancelled. No project was opened.').waitFor();
@@ -2107,7 +2107,7 @@ async function t06(browser, url, label, origin, external) {
   await openInput.setInputFiles(portablePath);
   await restored.locator('#project-open-confirm').waitFor({ state: 'visible' });
   await restored.getByRole('button', { name: 'Open project', exact: true }).click();
-  await restored.getByText('Project "Portable study (2)" opened from its file. You already have a project called "Portable study", so this copy has a new name.').waitFor();
+  await restored.getByText('Project "Portable study (2)" opened from its file and saved in this browser. You already have a project called "Portable study", so this copy has a new name.').waitFor();
   assert.equal((await idbAll(restored, 'projects')).length, 2);
   assert.deepEqual(await exportOf(newId), restoredData, 'opening the file again changes nothing already here');
   await restoredCtx.close();
@@ -2120,7 +2120,7 @@ async function t06(browser, url, label, origin, external) {
     const original = IDBObjectStore.prototype.put;
     let codingPuts = 0;
     IDBObjectStore.prototype.put = function (value) {
-      if (value && value.codeId && value.fileId && ++codingPuts === 2) {   // the second tagged passage
+      if (value && value.codeId && value.fileId && ++codingPuts === 2) {   // the second coded passage
         IDBObjectStore.prototype.put = original;
         this.transaction.abort();
         return undefined;
@@ -2439,10 +2439,10 @@ async function t10(browser, url, label, origin, external) {
   await page.locator('#tag-form').waitFor({ state: 'visible' });
   await page.getByLabel('Or make a new code').fill('Home');
   await page.locator('#tag-form').getByRole('button', { name: 'Add code', exact: true }).click();
-  await page.locator('#tag-form').getByText('Code "Home" added and ticked.').waitFor();   // focus goes back to the name box first
+  await page.locator('#tag-form').getByText('Code "Home" added and selected.').waitFor();   // focus goes back to the name box first
   await page.getByRole('button', { name: 'Apply codes' }).focus();
   await page.keyboard.press('Enter');
-  await page.locator('#coding-msg').getByText('Tagged 0:10 to 0:40 with Home.').waitFor();
+  await page.locator('#coding-msg').getByText('Coded 0:10 to 0:40 with Home.').waitFor();
   await page.locator('#media-codings').getByText('0:10 to 0:40 (30 seconds)').waitFor();
   await page.getByRole('button', { name: 'View codes and memo for 0:10 to 0:40 (30 seconds)' }).focus();
   await page.keyboard.press('Enter');
@@ -2483,13 +2483,13 @@ async function t10(browser, url, label, origin, external) {
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByLabel('Start time').fill('40');
   await page.getByLabel('End time').fill('10');
-  await page.getByRole('button', { name: 'Tag this stretch of time' }).click();
+  await page.getByRole('button', { name: 'Code this stretch of time' }).click();
   await page.locator('#time-end-err').getByText('The end time must be after the start time').waitFor();
   assert.equal(await page.getByLabel('End time').getAttribute('aria-invalid'), 'true');
   assert.ok(await page.getByLabel('End time').evaluate(e => e === document.activeElement));
   await page.getByLabel('Start time').fill('50');
   await page.getByLabel('End time').fill('55');
-  await page.getByRole('button', { name: 'Tag this stretch of time' }).click();
+  await page.getByRole('button', { name: 'Code this stretch of time' }).click();
   assert.equal(await page.getByLabel('Start time').getAttribute('aria-invalid'), 'true');
   assert.ok(await page.getByLabel('Start time').evaluate(e => e === document.activeElement));
 
@@ -2593,7 +2593,7 @@ async function run(url, label, origin) {
   // Escape cancels a rename
   await page.getByRole('button', { name: 'Rename project Teacher interviews' }).click();
   await page.getByLabel('New name for "Teacher interviews"').waitFor();
-  await page.keyboard.press('Escape'); await page.getByText('Rename cancelled.').waitFor();
+  await page.keyboard.press('Escape'); await page.getByText('Rename canceled.').waitFor();
   await page.getByRole('button', { name: 'Rename project Teacher interviews' }).waitFor();
   // same-name rename says unchanged
   await page.getByRole('button', { name: 'Rename project Teacher interviews' }).click();
@@ -2662,7 +2662,7 @@ async function run(url, label, origin) {
   await p3.getByRole('button', { name: 'Yes, remove all marginQDA data', exact: true }).click();
   await p3.getByText('marginQDA could not remove browser storage.').waitFor();
   await p3.getByRole('button', { name: 'Open project Temp two' }).waitFor();
-  assert.ok(!/All marginQDA data was removed/.test(await p3.getByRole('status').textContent()), 'a failed persistent wipe never claims success');
+  assert.ok(!/All marginQDA data was removed/.test(await p3.locator('#remove-all-msg').textContent()), 'a failed persistent wipe never claims success');
   await upgradeFromV1(browser, url, label, origin, external);
   await upgradeFromV2(browser, url, label, origin, external);
   await upgradeFromV3(browser, url, label, origin, external);

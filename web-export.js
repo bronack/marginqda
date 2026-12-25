@@ -212,7 +212,7 @@ button.passage:hover { outline:2px solid var(--line); }
 
   function showOverview(moveFocus) {
     start('Project overview', 'overview');
-    view.appendChild(el('p', {}, 'Choose Codes to see each code and everything tagged with it. Choose Transcripts and recordings to read. Choose Memos to read the researcher\\'s notes.'));
+    view.appendChild(el('p', {}, 'Choose Codes to see each code and everything coded with it. Choose Transcripts and recordings to read. Choose Memos to read the researcher\\'s notes.'));
     var exported = dateText(data.exportedAt);
     if (exported) view.appendChild(el('p', { 'class':'hint' }, 'Exported ' + exported + '.'));
     addSectionHeading('Project memo');
@@ -230,7 +230,7 @@ button.passage:hover { outline:2px solid var(--line); }
 
   function showCodes(focusCode) {
     start('Codes', 'codes');
-    view.appendChild(el('p', { 'class':'hint' }, 'Choose a code to see its description, example, memo, and everything tagged with it.'));
+    view.appendChild(el('p', { 'class':'hint' }, 'Choose a code to see its description, example, memo, and everything coded with it.'));
     if (!data.codes.length) {
       view.appendChild(el('p', {}, 'There are no codes in this project.'));
       focusHeading();
@@ -319,7 +319,7 @@ button.passage:hover { outline:2px solid var(--line); }
       view.appendChild(memoText(code.memo));
     }
     var matches = groupsForCode(codeId);
-    addSectionHeading(passages(matches.length, 'tagged'));
+    addSectionHeading(passages(matches.length, 'coded'));
     if (!matches.length) view.appendChild(el('p', {}, 'Nothing has this code.'));
     else {
       var list = el('ul', {});
@@ -579,7 +579,7 @@ button.passage:hover { outline:2px solid var(--line); }
 `;
 
   // Only this exact script may run in the page. A unit test works the number out again.
-  var SCRIPT_HASH = 'Tbf1ph43T98bdOfZzIF2KXI91pkVhCLLfxv6j2IpT7I=';
+  var SCRIPT_HASH = 'e6DIUz2n1bpGPVg4kjCUWtp/XYckFBSuH6Xl+D9HkgU=';
 
   function createHtml(snapshot, exportedAt) {
     var model = portable(snapshot);

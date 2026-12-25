@@ -115,7 +115,7 @@ async function e2eSuggest(browser, url, label, origin, external, isLocal) {
 
   // ----- the whole transcript -----
   await page.keyboard.press('Enter');
-  await see(page, '#sg-msg', 'The AI made 3 suggestions. Decide about each one. Nothing is tagged until you accept it.');
+  await see(page, '#sg-msg', 'The AI made 3 suggestions. Decide about each one. Nothing is coded until you accept it.');
   await see(page, '#sg-msg', 'marginQDA left out 1 suggestion, because it did not find the quoted words in your transcript.');
   await focused(page, '#sg-h2');
   const sent = net.chats[net.chats.length - 1];
@@ -125,13 +125,13 @@ async function e2eSuggest(browser, url, label, origin, external, isLocal) {
   assert.equal(await page.locator('#sg-quote').textContent(), '“I almost cried”', 'the words are the transcript\'s own');
   assert.equal(await page.locator('#sg-card b, #sg-card i').count(), 0, 'an answer is shown as plain text');
   assert.equal(await page.locator('#text .hinted').textContent(), 'I almost cried');
-  assert.deepEqual((await data(page)).codings, [], 'nothing is tagged before a decision');
+  assert.deepEqual((await data(page)).codings, [], 'nothing is coded before a decision');
   await shot(page, 'card');
 
   // ----- reject, undo, next and previous -----
   await page.locator('#sg-reject').focus();
   await page.keyboard.press('Enter');
-  await see(page, '#coding-msg', 'Rejected Relief <b>now</b> for “I almost cried”. Nothing was tagged.');
+  await see(page, '#coding-msg', 'Rejected Relief <b>now</b> for “I almost cried”. Nothing was coded.');
   await focused(page, '#sg-h2');
   await see(page, '#sg-h2', 'Suggestion 1 of 2');
   await see(page, '#sg-jump', 'AI suggestions (2 waiting)');
@@ -166,7 +166,7 @@ async function e2eSuggest(browser, url, label, origin, external, isLocal) {
   await see(page, '#sg-now', '“I almost cried. I thought, okay, it is not just me.”');
   await shot(page, 'change');
   await page.locator('#sg-name').press('Enter');
-  await see(page, '#coding-msg', 'Tagged “I almost cried. I thought, okay, it is not just me.” with Not alone. Not alone is now in your codebook.');
+  await see(page, '#coding-msg', 'Coded “I almost cried. I thought, okay, it is not just me.” with Not alone. Not alone is now in your codebook.');
   await focused(page, '#sg-h2');
   await page.locator('#text mark.coded', { hasText: 'I almost cried. I thought, okay, it is not just me.' }).waitFor();
   assert.deepEqual((await data(page)).codes, ['Not alone']);
@@ -179,12 +179,12 @@ async function e2eSuggest(browser, url, label, origin, external, isLocal) {
   await page.reload();
   await see(page, '#sg-h2', 'Suggestion 1 of 2');
   await page.locator('#sg-accept').click();
-  await see(page, '#coding-msg', 'Tagged “Put all the due dates in one place” with Clear dates.');
+  await see(page, '#coding-msg', 'Coded “Put all the due dates in one place” with Clear dates.');
   await page.locator('#coding-undo-btn').click();
   await see(page, '#sg-h2', 'Suggestion 1 of 2');
   assert.deepEqual((await data(page)).codes, ['Clear dates', 'Not alone'], 'a code of the person\'s own stays');
   await page.locator('#sg-accept').click();
-  await see(page, '#coding-msg', 'Tagged “Put all');
+  await see(page, '#coding-msg', 'Coded “Put all');
   await page.locator('#sg-accept').click();
   await see(page, '#coding-msg', 'That was the last suggestion.');
   await focused(page, '#sg-h');
@@ -213,7 +213,7 @@ async function e2eSuggest(browser, url, label, origin, external, isLocal) {
   const one = net.chats[net.chats.length - 1].messages[1].content;
   assert.ok(one.includes('- Clear dates') && !one.includes('Interviewer:'), 'only the passage and the codebook are sent');
   await page.locator('#sg-area button:visible', { hasText: 'Reject' }).last().click();
-  await see(page, '#coding-msg', 'Nothing was tagged.');
+  await see(page, '#coding-msg', 'Nothing was coded.');
   // the same idea again, after it was rejected: said in words, with no empty promise of a suggestion
   await page.locator('#text p').nth(3).click();
   await page.keyboard.press('ArrowDown');
@@ -232,7 +232,7 @@ async function e2eSuggest(browser, url, label, origin, external, isLocal) {
   await page.locator('#sg-file').click();
   await focused(page, '#sg-stop');
   await page.locator('#back-project').click();
-  await see(page, '#status', 'The AI stopped, because you left the transcript.');
+  await see(page, '#page-msg', 'The AI stopped, because you left the transcript.');
   net.hold = false;
 
   // ----- the log has every step -----
@@ -241,7 +241,7 @@ async function e2eSuggest(browser, url, label, origin, external, isLocal) {
   await page.locator('#ai-project-log').click();
   await see(page, '#ailog-list', 'You changed a suggested code and accepted it');
   const li = page.locator('#ailog-list li', { hasText: 'You changed a suggested code' });
-  for (const w of ['Suggested code: Relief <b>now</b>', 'Code you used: Not alone', 'Passage you tagged: I almost cried. I thought', 'Transcript: maria.txt', 'Ollama, gemma4:12b']) assert.ok((await li.textContent()).includes(w), w);
+  for (const w of ['Suggested code: Relief <b>now</b>', 'Code you used: Not alone', 'Passage you coded: I almost cried. I thought', 'Transcript: maria.txt', 'Ollama, gemma4:12b']) assert.ok((await li.textContent()).includes(w), w);
   await shot(page, 'log');
 
   // ----- a participant withdraws: the transcript goes, and its words in the log with it (T13b) -----
@@ -253,17 +253,17 @@ async function e2eSuggest(browser, url, label, origin, external, isLocal) {
   assert.equal(await page.locator('#remove-log').isChecked(), false);
   await shot(page, 'remove');
   await page.locator('#remove-yes').click();   // not ticked: the words stay in the log
-  await see(page, '#status', 'You can clear them in the AI log.');
+  await see(page, '#files-msg', 'You can clear them in the AI log.');
   await page.locator('#undo-btn').click();
   await see(page, '#status', 'Put "maria.txt" back.');
   await page.getByRole('button', { name: 'Remove maria.txt' }).click();
   await page.locator('#remove-yes').click();
-  await see(page, '#status', 'You can clear them in the AI log.');
+  await see(page, '#files-msg', 'You can clear them in the AI log.');
   await page.getByLabel('Add a transcript (.txt, .docx or PDF)').setInputFiles({ name: 'ben.txt', mimeType: 'text/plain', buffer: Buffer.from('Ben says nothing of the kind.') });
   await page.getByRole('button', { name: 'Remove ben.txt' }).click();
   await page.locator('#remove-yes').click();
   await see(page, '#status', 'Removed "ben.txt"');
-  assert.ok(!(await page.locator('#status').textContent()).includes('AI log'), 'nothing is said about a transcript that no AI saw');
+  assert.equal(await page.locator('#files-msg').textContent(), '', 'nothing is said about a transcript that no AI saw');
   await page.locator('#ai-project-log').click();
   await see(page, '#ailog-gone', 'Words from removed transcripts');
   await shot(page, 'gone');
@@ -302,7 +302,7 @@ async function e2eSuggest(browser, url, label, origin, external, isLocal) {
   await page.getByRole('button', { name: 'Remove maria.txt' }).click();
   await page.locator('#remove-log').check();
   await page.locator('#remove-yes').click();
-  await see(page, '#status', 'Its words were cleared from 1 entry of the AI log');
+  await see(page, '#files-msg', 'Its words were cleared from 1 entry of the AI log');
   assert.deepEqual(await inStore(), []);
   await page.locator('#nav-export').click();
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save project as a file' }).click()]);

@@ -41,7 +41,7 @@ async function e2eLight(browser, url, label, origin, external, isLocal) {
   await page.locator('#nav-export').click();
   await see('#save-light-names', 'This will leave out: "talk.wav" (1 MB).');
   const whole = await save('#save-project'), light = await save('#save-light-go');
-  await see('#status', 'The file has everything except the recording "talk.wav". Keep that recording somewhere safe.');
+  await see('#save-msg', 'The file has everything except the recording "talk.wav". Keep that recording somewhere safe.');
   assert.ok(whole.text.length > 480000 && light.text.length < 5000, 'small');
   assert.equal(light.name, 'Light (without recordings).margin.json');
   assert.deepEqual([JSON.parse(whole.text).version, JSON.parse(light.text).version], [2, 10]);
@@ -96,7 +96,7 @@ async function e2eLight(browser, url, label, origin, external, isLocal) {
   await see('#status', 'The recording is back. Its codes, times and memos are as they were.');
   assert.equal(await page.locator('#media-gone').isVisible(), false);
   assert.equal(await page.locator('#time-start').inputValue(), '0:33', 'typed times stay');
-  await tab.locator('#status', { hasText: 'This recording was added in another marginQDA tab' }).waitFor();
+  await tab.locator('#page-msg', { hasText: 'This recording was added in another marginQDA tab' }).waitFor();
   assert.equal(await tab.locator('#audio-player').isVisible() && !(await tab.locator('#media-gone').isVisible()), true, 'the other tab has it too');
   assert.deepEqual([await tab.locator('#tag-new').inputValue(), await tab.evaluate(() => document.activeElement.id)], ['Half a na', 'tag-new'], 'typing there is not disturbed');
   await tab.locator('#tag-cancel').click();

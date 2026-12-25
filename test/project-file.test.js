@@ -199,7 +199,7 @@ test('async text-only save stays on version 1 and opens existing version 1 files
 });
 
 test('download names are readable, bounded, and safe for common file systems', () => {
-  assert.equal(P.downloadName('  My / study: teachers  '), 'My - study- teachers.margin.json');
+  assert.equal(P.downloadName('  My / study: teachers  '), 'My - study - teachers.margin.json');
   assert.equal(P.downloadName('   '), 'marginQDA project.margin.json');
   assert.equal(P.downloadName('name...'), 'name.margin.json');
   assert.ok(Array.from(P.downloadName('😀'.repeat(100))).length <= 80 + '.margin.json'.length);

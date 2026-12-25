@@ -148,7 +148,7 @@ async function e2eAsk(browser, url, label, origin, external, isLocal) {
   await page.getByRole('checkbox', { name: 'ben.txt' }).uncheck();
   await page.locator('#qa-q').fill('Again?');
   await page.locator('#qa-go').click();
-  await see(page, '#qa-err', 'Tick at least one transcript to read.');
+  await see(page, '#qa-err', 'Choose at least one transcript to read.');
   await page.getByRole('checkbox', { name: 'anna.txt' }).check();
   await page.getByRole('checkbox', { name: 'ben.txt' }).check();
 

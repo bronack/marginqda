@@ -195,7 +195,7 @@
     return m;
   }
 
-  // How many distinct passages a list of codings covers. One passage tagged with two codes counts once.
+  // How many distinct passages a list of codings covers. One passage coded with two codes counts once.
   function countPassages(codings) {
     var seen = {}, n = 0;
     for (var i = 0; i < codings.length; i++) {

@@ -39,7 +39,7 @@ async function e2eKeys(browser, url, label, origin, external, isLocal) {
   await page.waitForFunction(() => document.activeElement.id === 'export-h');
   await tab('#save-project');
   const d = page.waitForEvent('download'); await press('Enter'); await d;
-  await page.locator('#status', { hasText: 'Download started' }).waitFor();
+  await page.locator('#save-msg', { hasText: 'Download started' }).waitFor();
   await page.waitForFunction(() => !document.getElementById('save-project').disabled);
   assert.ok(await at('#save-project'), 'after saving, the focus is at ' + await page.evaluate(() => document.activeElement.outerHTML.slice(0, 80)));
 
@@ -49,7 +49,7 @@ async function e2eKeys(browser, url, label, origin, external, isLocal) {
   await tab('[aria-label="Read anna.txt"]'); await press('Enter');
   await page.waitForFunction(() => document.activeElement.id === 'reader-h');   // the transcript is drawn
   await tab('mark.coded');
-  await page.getByRole('button', { name: 'The bus is late.', description: /Tagged with Bus\./ }).waitFor();   // what a screen reader says
+  await page.getByRole('button', { name: 'The bus is late.', description: /Coded with Bus\./ }).waitFor();   // what a screen reader says
   assert.deepEqual(await page.locator('mark.coded').evaluateAll(l => l.map(m => [m.textContent, m.tabIndex])), [['The bus is late.', 0], [' ', -1], ['We walk home together', 0], ['.', -1]], 'no stop at the space between two passages');
   await press('Enter');
   await page.locator('#passage-panel').waitFor({ state: 'visible' });

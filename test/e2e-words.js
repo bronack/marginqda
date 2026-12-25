@@ -83,7 +83,7 @@ async function e2eWords(browser, url, label, origin, external, isLocal) {
   await see('#text mark.coded', '<b>Cahuilla</b> elder');
   await page.locator('#back-project').click();
   await page.locator('#fix-open').click();
-  await see('#fw-undo-text', 'You changed 3 matches to “Cahuilla” in 2 transcripts.');
+  await see('#fw-undo-text', 'You can undo the change to “Cahuilla”');
   // A second change does not take the first Undo away.
   await page.locator('#fw-find').fill('elder');
   await page.locator('#fw-now').fill('leader');
@@ -120,7 +120,7 @@ async function e2eWords(browser, url, label, origin, external, isLocal) {
   await page.locator('#fw-find-go').click();
   await see('#fw-r-h', '122 matches');
   await see('#fw-shown', 'Showing 50 of 122.');
-  await see('#fw-note', 'Only the first 50 are shown. All 122 are ticked.');
+  await see('#fw-note', 'Only the first 50 are shown. All 122 are selected.');
   await page.locator('#fw-more').click();
   await focused('#fw-m-50');
   await page.setViewportSize({ width: 320, height: 700 });

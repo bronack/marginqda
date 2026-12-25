@@ -121,7 +121,7 @@ test('Markdown is a complete report with exact transcripts, code details, memos 
   const report = E.markdown(source, STAMP).text;
   assert.ok(report.startsWith('# Open &lt;study&gt; \\#1\n'));
   assert.ok(report.includes('Exported: ' + STAMP));
-  assert.ok(report.includes('- Tagged passages: 3'));
+  assert.ok(report.includes('- Coded passages: 3'));
   assert.ok(report.includes('- Passages with a memo but no code: 1'));
   assert.ok(report.includes('### Home'));
   assert.ok(report.includes('Description:\n\n```\nLife at home.\nSecond line.\n```'));
@@ -205,7 +205,7 @@ test('empty projects still produce a readable report, valid JSON and header-only
   const report = E.markdown(empty, STAMP).text;
   assert.ok(report.includes('No project memo.'));
   assert.ok(report.includes('No codes yet.'));
-  assert.ok(report.includes('No tagged passages or passage memos yet.'));
+  assert.ok(report.includes('No coded passages or passage memos yet.'));
   assert.ok(report.includes('There are no transcripts in this project.'));
   for (const kind of ['codes', 'passages', 'memos']) assert.equal(parseCsv(E.csv(empty, kind).text).length, 1, kind);
 });

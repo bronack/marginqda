@@ -110,7 +110,7 @@ async function e2eAi(browser, url, label, origin, external, isLocal) {
   await page.locator('#ai-project-open').waitFor();
 
   if (label === 'file://') {   // a file has no address an AI can trust: say so, and offer nothing that cannot work
-    await see(page, '#ai-project-now', 'AI does not work in this copy');
+    assert.equal(await page.locator('#ai-project-box').isVisible(), false);
     await settings(page);
     await see(page, '#ai-place', 'you opened marginQDA as a file on your computer');
     assert.equal(await page.locator('#ai-body').isVisible(), false);
@@ -121,9 +121,9 @@ async function e2eAi(browser, url, label, origin, external, isLocal) {
   }
 
   // ----- nothing is chosen, and nothing is looked for until asked -----
-  await see(page, '#ai-project-now', 'No AI is chosen');
+  assert.equal(await page.locator('#ai-project-box').isVisible(), false, 'nothing is chosen, so there is nothing to say');
   await settings(page);
-  await see(page, '#ai-now', 'No AI is chosen. marginQDA does not use any.');
+  await see(page, '#ai-now', 'No AI is chosen.');
   assert.equal(await page.locator('#ai-choices').isVisible(), false);
   assert.equal(net.asked.length, 0, 'opening the settings looks for nothing');
 
@@ -217,7 +217,7 @@ async function e2eAi(browser, url, label, origin, external, isLocal) {
   await shot(page, 'warning');
   assert.deepEqual(await ask(page, KEY), { code: 'setup', need: 'permission', message: 'AI is not set up for this project yet, so nothing was sent.' });
   await page.locator('#ai-allow-go').click();
-  await see(page, '#ai-allow-err', 'Tick the box first');
+  await see(page, '#ai-allow-err', 'Check the box first');
   // Another window changes the AI: the button must not allow a company that is not the one on the screen.
   const choose = p => page.evaluate(p => MarginStore.createStore(MarginStore.idbBackend()).changeSetting('ai', s => Object.assign(s, { choice: p })), p);
   const allowed = () => page.evaluate(async () => (await MarginStore.createStore(MarginStore.idbBackend()).list())[0].aiAllowed || {});

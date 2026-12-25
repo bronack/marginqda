@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Themes across the project: the AI gets the codes with passages tagged with them, and proposes groups of codes that belong together.
+// Themes across the project: the AI gets the codes with passages coded with them, and proposes groups of codes that belong together.
 // A theme names at least two codes of the project and points to passages of those codes, or it is thrown away. When the person keeps
 // one, it becomes a code with those codes under it. No screens, no network and no storage here.
 (function (root) {
@@ -17,7 +17,7 @@
   var ROOM = 9000;          // tokens of codes and passages, at most: with more, an AI on a home computer forgets the first ones
   var FEWEST = 2;           // codes in one theme, and codes needed before asking makes sense
 
-  var SYSTEM = 'You help a researcher find themes in coded interviews. You get the researcher\'s codes, and passages from the interviews tagged with each code. ' +
+  var SYSTEM = 'You help a researcher find themes in coded interviews. You get the researcher\'s codes, and passages from the interviews coded with each code. ' +
     'A theme is an idea that runs through several codes and says something about them together. It is more than a topic: "Language" is a topic, "Speaking the language keeps the family together" is a theme. The researcher will check every theme.\n' +
     'Propose 2 to 5 themes, the best supported first. Fewer is fine. Each theme needs at least two of the codes. Put each code in one theme only, and leave out codes that fit nowhere. Do not force a theme.\n' +
     'Use the code names exactly as they are given. Say only what the passages show. Do not say how many people think something. Use your own words, not quotes.\n' +
@@ -175,7 +175,7 @@
       // What the AI says about words that were corrected or removed since is not shown. A theme that was kept is shown without it, so it can still be undone.
       if (gone || (open && (left.length < FEWEST || !ps.length))) { if (open || !isKept(d)) { old++; return; } }
       if (gone) about = '';
-      // The same words tagged with two codes are one passage to read.
+      // The same words coded with two codes are one passage to read.
       ps = ps.filter(function (p, i) { return !ps.some(function (o, k) { return k !== i && o.fileId === p.fileId && o.start <= p.start && o.end >= p.end && (o.start < p.start || o.end > p.end || k < i); }); });
       list.push({ entry: e, code: t.name, quote: '', about: about, quoted: t.quoted, codes: left, passages: ps, decision: open ? null : d });
     });

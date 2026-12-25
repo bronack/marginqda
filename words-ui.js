@@ -63,7 +63,7 @@
       var s = W.spellings($('fw-find').value), w = W.correct($('fw-now').value), picked = files.filter(function (f) { return !mine().off.has(f.id); }), v = visit;
       c.fieldError($('fw-find'), s.error || null); c.fieldError($('fw-now'), w.error || null);
       if (s.error || w.error) return s.error ? 'fw-find' : 'fw-now';
-      if (!picked.length) { problem('Tick at least one transcript to look in.'); return 'fw-f-0'; }
+      if (!picked.length) { problem('Choose at least one transcript to look in.'); return 'fw-f-0'; }
       var look = W.finder(s.words, w.word), found = [];
       for (var i = 0; i < picked.length; i++) {
         var f = await c.store().getFile(picked[i].id);
@@ -74,13 +74,13 @@
       var counts = spelled.map(function (x, k) { return matches.filter(function (m) { return m.word === k; }).length; });
       var none = spelled.filter(function (x, k) { return !counts[k]; }).map(q);
       if (!matches.length) {
-        text('fw-msg', 'No matches. Nothing needs changing in ' + (picked.length === files.length ? 'your transcripts' : 'the transcripts you ticked') + '. marginQDA looks for whole words, spelled just as you typed them.');
+        text('fw-msg', 'No matches. Nothing needs changing in ' + (picked.length === files.length ? 'your transcripts' : 'the transcripts you chose') + '. marginQDA looks for whole words, spelled just as you typed them.');
         return 'fw-find';
       }
       matches.sort(function (a, b) { return a.word - b.word; });   // one spelling after the other, each in reading order: easier to check
       text('fw-r-h', plural(matches.length, 'match', 'matches'));
       text('fw-note', (spelled.length > 1 ? C.joinNames(spelled.map(function (x, k) { return counts[k] ? q(x) + ' ' + counts[k].toLocaleString() : null; }).filter(Boolean)) + '. ' : '') +
-        (none.length ? 'Not found: ' + C.joinNames(none) + '. ' : '') + 'Nothing has changed yet. Untick a match to leave it as it is.' + (matches.length > PAGE ? ' Only the first ' + PAGE + ' are shown. All ' + matches.length.toLocaleString() + ' are ticked.' : ''));
+        (none.length ? 'Not found: ' + C.joinNames(none) + '. ' : '') + 'Nothing has changed yet. Deselect a match to leave it as it is.' + (matches.length > PAGE ? ' Only the first ' + PAGE + ' are shown. All ' + matches.length.toLocaleString() + ' are selected.' : ''));
       hide('fw-result', false);
       draw();
       return 'fw-r-h';
@@ -104,15 +104,15 @@
       });
       hide('fw-more', drawn >= matches.length);
       hide('fw-shown', drawn >= matches.length);
-      text('fw-shown', 'Showing ' + drawn.toLocaleString() + ' of ' + matches.length.toLocaleString() + '. The others are ticked too, unless you untick them.');
+      text('fw-shown', 'Showing ' + drawn.toLocaleString() + ' of ' + matches.length.toLocaleString() + '. The others are selected too, unless you deselect them.');
       count();
     }
-    function count() { var n = matches.length - off.size; text('fw-go', n ? 'Change ' + plural(n, 'match', 'matches') : 'Nothing is ticked'); $('fw-go').disabled = !n; }
+    function count() { var n = matches.length - off.size; text('fw-go', n ? 'Change ' + plural(n, 'match', 'matches') : 'Nothing is selected'); $('fw-go').disabled = !n; }
     function tick(all) {
       off = new Set(all ? [] : matches.map(function (m, i) { return i; }));
       $('fw-list').querySelectorAll('input').forEach(function (x) { x.checked = all; });
-      text('fw-shown', 'Showing ' + drawn.toLocaleString() + ' of ' + matches.length.toLocaleString() + '. The others are ' + (all ? 'ticked' : 'not ticked') + ' too.');
-      text('fw-msg', all ? 'All matches are ticked.' : 'No match is ticked.');
+      text('fw-shown', 'Showing ' + drawn.toLocaleString() + ' of ' + matches.length.toLocaleString() + '. The others are ' + (all ? 'selected' : 'not selected') + ' too.');
+      text('fw-msg', all ? 'All matches are selected.' : 'No match is selected.');
       count();
     }
 
@@ -142,7 +142,7 @@
     function drawUndo() {
       var u = last(project.id), more = u && undos[project.id].length - 1;
       hide('fw-undo', !u);
-      text('fw-undo-text', u ? 'You changed ' + plural(u.n, 'match', 'matches') + ' to ' + q(u.to) + ' in ' + plural(u.files, 'transcript', 'transcripts') + '. You can undo this here, until you close or reload this page, or correct the words of these transcripts again.' + (more ? ' After that, you can undo the change before it.' : '') : '');
+      text('fw-undo-text', u ? 'You can undo the change to ' + q(u.to) + ' until you close or reload this page, or correct these transcripts again.' + (more ? ' After that, you can undo the change before it.' : '') : '');
     }
     async function undo() {
       var v = visit, p = project, u = last(p.id);

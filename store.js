@@ -508,9 +508,9 @@
       if (made.length) {
         // The write itself checks, in the same transaction, that the transcript and every code are still there.
         var put = await backend.putCodingsForFile(fileId, made);
-        if (put.missing === 'file') return { error: 'That recording or transcript was removed in another window, so nothing was tagged.' };
-        if (put.missing === 'code') return { error: 'That code was removed in another window, so nothing was tagged.', codesChanged: true };
-        if (put.missing === 'changed') return { error: 'The words of this transcript were changed in another window, so nothing was tagged. Open it again.' };
+        if (put.missing === 'file') return { error: 'That recording or transcript was removed in another window, so nothing was coded.' };
+        if (put.missing === 'code') return { error: 'That code was removed in another window, so nothing was coded.', codesChanged: true };
+        if (put.missing === 'changed') return { error: 'The words of this transcript were changed in another window, so nothing was coded. Open it again.' };
         var written = put.written;
         made.forEach(function (c) { if (!written.some(function (w) { return w.id === c.id; })) skipped.push(known[c.codeId]); });
         made = written;
@@ -835,7 +835,7 @@
         var r = await backend.decide(projectId, fileId, function (file, codes, codings, aiLog) {
           if (!isOpen(lastOf(aiLog)(s))) return { out: { error: OTHER, stale: true } };
           if (!file || file.text.slice(final.start, final.end) !== final.text || !final.text) {
-            return { out: { error: 'The words of this transcript were changed in another window, so nothing was tagged. Open it again.' } };
+            return { out: { error: 'The words of this transcript were changed in another window, so nothing was coded. Open it again.' } };
           }
           var name = C.cleanName(final.name), code = codes.find(function (c) { return C.sameName(c.name, name); }), made = null;
           if (!code) {
@@ -850,7 +850,7 @@
           return { putCode: made, putCoding: have ? null : coding, log: [entry],
             out: { coding: coding, code: code, madeCode: !!made, already: !!have, undo: { list: [s], entries: [entry.id], codingId: have ? null : coding.id, codeId: made ? made.id : null } } };
         });
-        return r.missing ? { error: 'That project was deleted, so nothing was tagged.' } : r.out;
+        return r.missing ? { error: 'That project was deleted, so nothing was coded.' } : r.out;
       });
     }
     function rejectSuggestions(projectId, fileId, list) {
@@ -918,12 +918,12 @@
           // The codes and tags have to be as they were on the person's screen: it said where each code is now.
           if (under.length !== final.codeIds.length || under.some(function (c) { var s = t.codes.find(function (x) { return x.id === c.id; }); return !s || parentOf(s) !== parentOf(c); }) ||
               !t.passages.some(function (p) { return codings.some(function (c) { return c.codeId === p.codeId && c.fileId === p.fileId && c.start <= p.start && c.end >= p.end; }); })) {
-            return { out: { error: 'Your codes or tags were changed in another window, so nothing was changed here. Look at this theme again.', stale: true } };
+            return { out: { error: 'Your codes or coded passages were changed in another window, so nothing was changed here. Look at this theme again.', stale: true } };
           }
           under = under.filter(function (c) { return c.id !== theme.id; });
-          if (!under.length) return { out: { error: 'Tick at least one code to put under this theme.', field: 'codes' } };
+          if (!under.length) return { out: { error: 'Choose at least one code to put under this theme.', field: 'codes' } };
           var above = !made && under.find(function (c) { return B.wouldCycle(codes, c.id, theme.id); });
-          if (above) return { out: { error: '"' + theme.name + '" already sits under "' + above.name + '". Untick "' + above.name + '", or use another name for the theme.', field: 'codes' } };
+          if (above) return { out: { error: '"' + theme.name + '" already sits under "' + above.name + '". Deselect "' + above.name + '", or use another name for the theme.', field: 'codes' } };
           var filled = !theme.description && !!about.text;   // a description the person wrote before is never replaced
           if (filled) theme = Object.assign({}, theme, { description: about.text });
           var moved = under.map(function (c) { return Object.assign({}, c, { parentId: theme.id }); });

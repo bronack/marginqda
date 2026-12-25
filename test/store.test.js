@@ -530,7 +530,7 @@ test('a code taken back between the read and the write: the tag is refused and n
   const code = (await s.createCode(project.id, 'Fear')).code;
   w.afterReadingCodes = async () => { assert.deepEqual(await other.removeCode(code.id), { removed: true }); };
   const r = await s.addCodings(project.id, file.id, [code.id], { start: 0, end: 5 });
-  assert.match(r.error, /code was removed in another window, so nothing was tagged/);
+  assert.match(r.error, /code was removed in another window, so nothing was coded/);
   assert.deepEqual(await real.getCodings(project.id), []);
   assert.deepEqual(await orphans(real, project.id), []);
 });

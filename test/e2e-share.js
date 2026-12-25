@@ -56,7 +56,7 @@ async function e2eShare(browser, url, label, origin, external, isLocal) {
     await press('Enter');
     const shown = await page.locator('#share-text').textContent();
     await page.locator('#share-go').focus(); await press('Enter');
-    await page.locator('#share-err', { hasText: 'tick the box' }).waitFor();
+    await page.locator('#share-err', { hasText: 'check the box' }).waitFor();
     assert.equal(await focus(), 'share-yes');
     assert.equal(s.asked.length, 0);
 

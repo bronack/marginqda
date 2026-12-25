@@ -85,7 +85,7 @@
     <button type="button" id="t-files" class="tool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5"/></svg><span>Add files</span></button>
     <button type="button" id="t-codes" class="tool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M10 7h10M10 12h10M10 17h6"/></svg><span>Codes</span></button>
     <button type="button" id="t-memo" class="tool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v11l-5 5H5zM14 20v-5h5"/></svg><span>Project memo</span></button>
-    <button type="button" id="t-save" class="tool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M8 10l4 4 4-4M4 16v4h16v-4"/></svg><span>Save project file</span></button>
+    <button type="button" id="t-save" class="tool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M8 10l4 4 4-4M4 16v4h16v-4"/></svg><span>Save project</span></button>
   </div>
   <div class="tools" id="m-import" role="group" aria-label="Import" hidden>
     <button type="button" id="t-text" class="tool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5"/></svg><span>Transcripts</span></button>
@@ -107,7 +107,9 @@
     <button type="button" id="t-web" class="tool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg><span>Web page</span></button>
   </div>
 </section>
+<div id="status" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
 <main id="main" tabindex="-1">
+  <p id="page-msg" class="homemsg" aria-live="polite"></p>
   <p id="warn" class="warn" hidden></p>
 
   <div id="home">
@@ -122,9 +124,10 @@
     </section>
     <section aria-labelledby="open-file-h">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 3h10v10H3z"/></svg><h2 id="open-file-h">Open a project file</h2>
-      <label for="project-file">Open a saved project file</label>
+      <label for="project-file" class="sr">Open a saved project file</label>
       <input id="project-file" class="filepick" type="file" accept=".json,application/json" aria-describedby="project-file-hint">
       <p id="project-file-hint" class="hint">The name ends in .margin.json. It opens as a new project.</p>
+      <p id="project-file-msg" class="homemsg" aria-live="polite"></p>
     </section>
     <section aria-labelledby="start-h">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13v16H7a2 2 0 01-2-2zM5 18a2 2 0 012-2h11"/></svg><h2 id="start-h">Practice project</h2>
@@ -150,8 +153,8 @@
     <section aria-labelledby="models-h">
       <h2 id="models-h" tabindex="-1">Speech models</h2>
       <div id="models-get" hidden>
-        <p class="hint">With a speech model, you can turn recordings into transcripts on this computer. It will download once, when you ask.</p>
-        <label for="models-pick">Speech model</label>
+        <p class="hint">With a speech model, you can turn recordings into transcripts on this computer. You will download it once.</p>
+        <label for="models-pick" class="sr">Speech model</label>
         <div class="inline">
           <select id="models-pick" aria-describedby="models-about models-room"></select>
           <button type="button" id="models-download"></button>
@@ -191,6 +194,7 @@
         <span id="undo-text"></span>
         <button type="button" id="undo-btn">Undo</button>
       </div>
+      <p id="files-msg" class="homemsg" aria-live="polite"></p>
       <p id="files-empty" hidden>This project has no transcripts yet.</p>
       <button type="button" id="fix-open" class="plain" hidden>Fix a word everywhere</button>
       <ul id="files"></ul>
@@ -200,19 +204,21 @@
     <div class="v-files">
     <section aria-labelledby="add-h">
       <h3 id="add-h">Add a transcript</h3>
-      <label for="file-in">Add a transcript (.txt, .docx or PDF)</label>
+      <label for="file-in" class="sr">Add a transcript (.txt, .docx or PDF)</label>
       <input id="file-in" class="filepick" type="file" accept=".txt,.docx,.pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf" multiple aria-describedby="file-hint file-msgs">
-      <p id="file-hint" class="hint">Your files stay on this computer. Scanned PDFs need OCR (text recognition) first.</p>
+      <p id="file-hint" class="hint">You can add .txt, .docx and PDF files. They stay on this computer. Scanned PDFs need OCR (text recognition) first.</p>
+      <p id="file-busy" class="homemsg" aria-live="polite"></p>
       <div id="file-msgs"></div>
     </section>
     <section aria-labelledby="add-media-h">
       <h3 id="add-media-h">Add audio or video</h3>
-      <label for="media-in">Add a recording</label>
+      <label for="media-in" class="sr">Add a recording</label>
       <input id="media-in" class="filepick" type="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.webm,.mp4,.m4v,.mov,.ogv" multiple aria-describedby="media-hint media-msgs">
       <p id="media-hint" class="hint">MP3 and MP4 work best. Recordings stay on this computer.</p>
+      <p id="media-busy" class="homemsg" aria-live="polite"></p>
       <div id="media-msgs"></div>
     </section>
-    <section aria-labelledby="ai-project-h">
+    <section id="ai-project-box" aria-labelledby="ai-project-h" hidden>
       <h3 id="ai-project-h">AI in this project</h3>
       <p id="ai-project-now"></p>
     </section>
@@ -240,13 +246,14 @@
         <p id="save-light-names" class="hint"></p>
         <button type="button" id="save-light-go" class="plain" aria-describedby="save-light-hint save-light-names save-project-private">Save without the recordings</button>
       </div>
+      <p id="save-msg" class="homemsg" aria-live="polite"></p>
     </section>
     <section aria-labelledby="export-open-h">
       <h3 id="export-open-h" tabindex="-1">Download a report or data files</h3>
       <p id="export-open-limits" class="hint"><strong>These are not backups.</strong> marginQDA cannot open them again. Memos you have not saved are left out.</p>
       <p id="export-open-private"><strong>Keep these files private.</strong> They have no password, and they hold what people said. Before you paste one into an AI, check that your research allows it.</p>
       <h4>Reports to read, or to paste into an AI</h4>
-      <p id="export-report-hint" class="hint">Your codes, tagged passages, memos and full transcripts. The Word report also has the AI log.</p>
+      <p id="export-report-hint" class="hint">Your codes, coded passages, memos and full transcripts. The Word report also has the AI log.</p>
       <div class="row">
         <button type="button" id="export-word" aria-describedby="export-report-hint export-open-limits export-open-private">Download report (Word)</button>
         <button type="button" id="export-markdown" class="plain" aria-describedby="export-report-hint export-open-limits export-open-private">Download report (Markdown)</button>
@@ -277,6 +284,7 @@
       <p id="export-web-hint" class="hint">One file that anyone can open and read in a web browser. It leaves out the recordings, the AI log and memos you have not saved.</p>
       <p id="export-web-private"><strong>Check it before you share it.</strong> It has no password, and it may name the people in your study.</p>
       <button type="button" id="export-web" aria-describedby="export-web-hint export-web-private">Export a web page</button>
+      <p id="export-web-msg" class="homemsg" aria-live="polite"></p>
     </section>
     </div>
     </div>
@@ -334,7 +342,7 @@
           </div>
           <div class="model">
             <div class="check"><input type="radio" name="ai-kind" id="ai-k-key" value="key" aria-describedby="ai-d-key"><label for="ai-k-key">Your own key: Claude, ChatGPT or Gemini</label><span class="tag" hidden>Recommended</span></div>
-            <p id="ai-d-key" class="hint"><strong>Your words leave this computer.</strong> You need an account with Anthropic, OpenAI or Google, and you pay for what you use. These are the strongest AIs.</p>
+            <p id="ai-d-key" class="hint"><strong>Your words leave this computer.</strong> You need an account with Anthropic, OpenAI or Google, and you pay for what you use.</p>
           </div>
         </fieldset>
       </section>
@@ -400,9 +408,9 @@
           <button type="button" id="ai-c-forget" class="plain" hidden>Forget this key</button>
           <label for="ai-c-key" id="ai-c-keylabel">Key</label>
           <input id="ai-c-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="ai-c-keyhint ai-c-err">
-          <p id="ai-c-keyhint" class="hint">The key goes only to the company you chose. marginQDA will forget it when you close or reload this page, unless you tick the box below.</p>
+          <p id="ai-c-keyhint" class="hint">The key goes only to the company you chose. marginQDA will forget it when you close or reload this page, unless you check the box below.</p>
           <div class="check"><input type="checkbox" id="ai-c-keep" aria-describedby="ai-c-keephint"><label for="ai-c-keep">Remember the key in this browser</label></div>
-          <p id="ai-c-keephint" class="hint">Tick this only on a computer that nobody else uses.</p>
+          <p id="ai-c-keephint" class="hint">Check this only on a computer that nobody else uses.</p>
           <div id="ai-c-paidrow" class="check" hidden><input type="checkbox" id="ai-c-paid" aria-describedby="ai-c-err"><label for="ai-c-paid">My key is from a paid plan, not a free one.</label></div>
           <div id="ai-c-pick" hidden>
             <label for="ai-c-model">Model</label>
@@ -547,8 +555,8 @@
       <h3 id="fw-r-h" tabindex="-1" aria-describedby="fw-note"></h3>
       <p id="fw-note"></p>
       <div class="row">
-        <button type="button" id="fw-all" class="plain">Tick all</button>
-        <button type="button" id="fw-none" class="plain">Untick all</button>
+        <button type="button" id="fw-all" class="plain">Select all</button>
+        <button type="button" id="fw-none" class="plain">Select none</button>
       </div>
       <ul id="fw-list"></ul>
       <p id="fw-shown" class="hint"></p>
@@ -559,9 +567,9 @@
   <div id="themes" hidden>
     <p><button type="button" id="th-back" class="plain">Back to project</button></p>
     <h2 id="th-h" tabindex="-1">Find themes</h2>
-    <p>The AI will read your codes and tagged passages, and suggest which codes belong together. Nothing changes until you keep a theme.</p>
+    <p>The AI will read your codes and coded passages, and suggest which codes belong together. Nothing changes until you keep a theme.</p>
     <p id="th-where" class="hint"></p>
-    <p id="th-empty" class="note" hidden>You need at least two codes with tagged passages first.</p>
+    <p id="th-empty" class="note" hidden>You need at least two codes with coded passages first.</p>
     <p id="th-err" class="err" role="alert" hidden></p>
     <div id="th-need" hidden>
       <p>To get themes, you need one of these:</p>
@@ -621,6 +629,7 @@
           <p id="media-gone-hint" class="hint">The name of the file does not matter.</p>
           <label for="media-gone-in">Add the file of this recording</label>
           <input id="media-gone-in" class="filepick" type="file" aria-describedby="media-gone-name media-gone-hint" data-base-describedby="media-gone-name media-gone-hint" accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.oga,.webm,.mp4,.m4v,.mov,.ogv">
+          <p id="media-gone-busy" class="homemsg" aria-live="polite"></p>
         </div>
         <p id="media-position" class="hint"></p>
         <div id="tx-actions" class="row" hidden>
@@ -665,7 +674,7 @@
         </section>
         <section id="pick-area" aria-labelledby="pick-h">
           <h3 id="pick-h">Pick a passage</h3>
-          <p id="pick-help" class="hint">Drag across the text. Or click the text, press Up and Down to move by sentence, hold Shift to add sentences, and press Enter to tag.</p>
+          <p id="pick-help" class="hint">Drag across the text. Or click the text, press Up and Down to move by sentence, hold Shift to add sentences, and press Enter to code.</p>
           <div id="time-pick" hidden>
             <p id="time-hint" class="hint">Type minutes and seconds, such as 1:30, or only seconds, such as 45.</p>
             <label for="time-start">Start time</label>
@@ -681,7 +690,7 @@
           </div>
           <p id="pick-live" class="readout" role="status" aria-live="polite" aria-atomic="true">Nothing picked yet.</p>
           <div class="row">
-            <button type="button" id="tag-btn">Tag this passage</button>
+            <button type="button" id="tag-btn">Code this passage</button>
             <button type="button" id="memo-btn" class="plain">Write a memo for this passage</button>
           </div>
           <details id="pick-tools">
@@ -690,7 +699,7 @@
               <li>Up and Down (or K and J): move to the previous or next sentence.</li>
               <li>Shift with Up or Down: add or take away a sentence.</li>
               <li>Alt and Shift with Left or Right (Option and Shift on a Mac): end the passage one word earlier or later.</li>
-              <li>Enter: tag the passage. Escape: clear it.</li>
+              <li>Enter: code the passage. Escape: clear it.</li>
               <li>On a marked passage, Enter shows its codes. Up or Down on the passage, or inside the codes box, picks the sentence after or before it and goes back to the text. Escape closes the codes.</li>
             </ul>
             <div class="row">
@@ -711,7 +720,7 @@
         </div>
         <section id="tag-form" class="panel" role="dialog" aria-modal="false" aria-labelledby="tag-h" hidden>
           <form novalidate>
-          <h3 id="tag-h" tabindex="-1">Tag this passage</h3>
+          <h3 id="tag-h" tabindex="-1">Code this passage</h3>
           <blockquote id="tag-quote"></blockquote>
           <fieldset aria-describedby="tag-err">
             <legend>Choose one or more codes</legend>
@@ -740,7 +749,7 @@
           <button type="button" id="passage-close" class="plain">Close</button>
         </section>
         <section id="code-passages-panel" class="panel" role="dialog" aria-modal="false" aria-labelledby="code-passages-h" aria-describedby="code-passages-summary" hidden>
-          <h3 id="code-passages-h" tabindex="-1">Passages tagged with this code</h3>
+          <h3 id="code-passages-h" tabindex="-1">Passages coded with this code</h3>
           <p id="code-passages-summary" class="hint"></p>
           <ul id="code-passages-list"></ul>
           <button type="button" id="code-passages-close" class="plain">Close</button>
@@ -790,7 +799,7 @@
             <p id="sg-kind" class="hint"></p>
             <blockquote id="sg-quote"></blockquote>
             <p id="sg-reason"><strong>Why: </strong><span id="sg-why"></span></p>
-            <p class="hint">Nothing is tagged until you accept it.</p>
+            <p class="hint">Nothing is coded until you accept it.</p>
             <p id="sg-live" class="sr" role="status" aria-live="polite"></p>
             <div id="sg-decide">
               <div class="row">
@@ -866,6 +875,7 @@
         <button type="submit" id="quick-go">Code it</button>
         <button type="button" id="quick-undo" class="plain" aria-label="From this bar, undo your last change" hidden>Undo</button>
         <p id="quick-hint" class="hint">Pick some words first, then type a code. A new name makes a new code.</p>
+        <p id="quick-msg" aria-hidden="true"></p>
       </form>
       <section id="media-list" class="reading" aria-labelledby="media-codings-h" hidden>
         <h3 id="media-codings-h">Coded stretches of time</h3>
@@ -882,7 +892,7 @@
     <div id="tip" class="tip" aria-hidden="true" hidden></div>
   </div>
 </main>
-<footer id="foot"><div id="status" role="status" aria-live="polite" aria-atomic="true"></div><div id="foot-say" aria-hidden="true"></div><p><a href="license.html" target="_blank" rel="noopener">License and source code<span class="sr"> (opens a new tab)</span></a></p></footer>
+<footer id="foot"><p><a href="license.html" target="_blank" rel="noopener">License and source code<span class="sr"> (opens a new tab)</span></a></p></footer>
 </div>
 <script src="transcript.js"></script>
 <script src="import.js"></script>

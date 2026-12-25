@@ -14,7 +14,7 @@
 
   function q(name) { return '"' + name + '"'; }
 
-  var HOW = 'Open it in a word processor, choose Save As, pick Plain Text (.txt), and add that file.';
+  var HOW = 'If it is a document, open it in a word processor, choose Save As, pick Plain Text (.txt), and add that file.';
 
   // Checks that need only the name and size. Returns a plain message, or null if the file may be read.
   function checkFile(name, size) {

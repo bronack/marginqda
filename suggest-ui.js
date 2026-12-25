@@ -164,8 +164,8 @@
         }
         closeChange();
         c.added(r.already ? null : r.coding, r.madeCode ? r.code : null);
-        var words = (r.already ? 'This passage already has ' + r.code.name + '. ' : 'Tagged ' + quoted(f.text) + ' with ' + r.code.name + '.') + (r.madeCode ? ' ' + r.code.name + ' is now in your codebook.' : '');
-        c.undo(r.undo, 'Tagged ' + quoted(f.text) + ' with ' + r.code.name + '.');
+        var words = (r.already ? 'This passage already has ' + r.code.name + '. ' : 'Coded ' + quoted(f.text) + ' with ' + r.code.name + '.') + (r.madeCode ? ' ' + r.code.name + ' is now in your codebook.' : '');
+        c.undo(r.undo, 'Coded ' + quoted(f.text) + ' with ' + r.code.name + '.');
         return function () { c.say(words + ' You can choose Undo to take it back.' + kept() + last(), 'ok'); };
       });
     }
@@ -187,7 +187,7 @@
         closeChange();
         var words = all ? 'Rejected ' + plural(n, 'suggestion', 'suggestions') + '.' : 'Rejected ' + (one.known ? one.known.name : one.code) + ' for ' + quoted(c.text().slice(one.start, one.end)) + '.';
         c.undo(r.undo, words);
-        return function () { c.say(words + ' Nothing was tagged. You can choose Undo to bring ' + (n === 1 ? 'it' : 'them') + ' back.' + last(), 'ok'); };
+        return function () { c.say(words + ' Nothing was coded. You can choose Undo to bring ' + (n === 1 ? 'it' : 'them') + ' back.' + last(), 'ok'); };
       });
     }
     // Rejecting is never final: everything rejected in this transcript can come back.
@@ -333,7 +333,7 @@
       var chosen = Array.from(C.lastDecisions(log).values()).some(function (e) { return ids.has(e.about) && e.decision !== 'undone'; });
       if (error && !stopped) problem(error.message + (o.ids.length ? ' The suggestions made before this are kept.' : ''));
       if (stopped) out.push('Stopped after ' + o.done + ' of ' + plural(o.parts, 'part', 'parts') + '.');
-      if (o.ids.length || !error) out.push(r.list.length ? 'The AI made ' + plural(r.list.length, 'suggestion', 'suggestions') + '. Decide about each one. Nothing is tagged until you accept it.' + (list.length > r.list.length ? ' With earlier ones, ' + list.length.toLocaleString() + ' are waiting.' : '') :
+      if (o.ids.length || !error) out.push(r.list.length ? 'The AI made ' + plural(r.list.length, 'suggestion', 'suggestions') + '. Decide about each one. Nothing is coded until you accept it.' + (list.length > r.list.length ? ' With earlier ones, ' + list.length.toLocaleString() + ' are waiting.' : '') :
         stopped ? '' : chosen ? 'The AI is done. You have decided about every suggestion.' : 'The AI made no new suggestions.');
       if (r.missing) out.push('marginQDA left out ' + plural(r.missing, 'suggestion', 'suggestions') + ', because it did not find the quoted words in your transcript.');
       if (r.had) out.push('marginQDA left out ' + plural(r.had, 'suggestion', 'suggestions') + ' that you already have or already decided about.');

@@ -160,7 +160,7 @@ Version 5 also adds a record for each decision about a suggested code. It has th
 
 - `about`: the `id` of the request. `suggested`, `quote`, `why`: the code, the quoted words and the reason that the AI gave.
 - `decision`: `accepted`, `changed`, `rejected`, or `undone` (the decision before it was taken back). Records are never removed, so the last one about a suggestion counts. `order` sorts those made at the same moment.
-- `code`, `passage`: the code and the words that were tagged, or empty.
+- `code`, `passage`: the code and the words that were coded, or empty.
 
 Version 6: when the person clears the words of a removed transcript, its name, the words sent, the answer, the error, the quotes, the reasons and the codes become `[removed]` in every record about it. Each of these records gets `cleared`, the time of the clearing. In a `prompt` about another transcript, a code description that quotes it becomes `[removed]`; that record gets no `cleared`. A quote is four words in a row, or six signs in writing without spaces. One more record says that it happened: `event` is `cleared`, and `entries` is how many records were changed. Its `provider`, `model` and `sentTo` are empty.
 
