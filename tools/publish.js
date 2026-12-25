@@ -9,7 +9,7 @@ const put = (name, data) => { fs.mkdirSync(path.dirname(path.join(out, name)), {
 const one = (text, a, b) => { if (text.split(a).length !== 2) throw new Error('index.html or sw.js does not have exactly one: ' + a); return text.replace(a, () => b); };
 
 const scripts = [...index.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
-const names = ['style.css', ...scripts, 'offline.js', 'sample.js', 'howto.html', 'license.html', 'ai-cloud.html', 'ai-ollama.html', 'get-model.html', 'share-log.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
+const names = ['style.css', ...scripts, 'offline.js', 'sample.js', 'howto.html', 'license.html', 'ai-cloud.html', 'ai-ollama.html', 'get-model.html', 'share-log.html', 'video.html', 'video-still.jpg', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
   ...fs.readdirSync(path.join(root, 'vendor')).filter(f => f.endsWith('.js')).map(f => 'vendor/' + f)];
 const licences = fs.readdirSync(path.join(root, 'vendor')).filter(f => f.endsWith('.txt')).map(f => 'vendor/' + f).concat('LICENSE.txt', 'LICENSE-EXCEPTION.txt');
 if (share && !index.match(/<div id="share-about">(?:<!--[^]*?-->)?\s*[^<\s]/) && !/<div id="share-about">(?:<!--[^]*?-->)?\s*<p>/.test(index)) { console.error('First write in index.html (share-about) who runs the study. Nothing was made.'); process.exit(1); }
@@ -24,4 +24,4 @@ for (const [n, d] of files) put(n, d);
 put('sw.js', one(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), "const VERSION = '', FILES = {};", "const VERSION = '" + version + "', FILES = " + JSON.stringify(Object.fromEntries([...files].map(([n, d]) => [n, 'sha256-' + crypto.createHash('sha256').update(d).digest('base64')]))) + ';'));
 for (const n of licences) put(n, fs.readFileSync(path.join(root, n)));
 put('.htaccess', fs.readFileSync(path.join(root, 'tools', 'htaccess.txt')));
-console.log(JSON.stringify({ version, files: files.size, megabytes: Math.round([...files.values()].reduce((n, d) => n + d.length, 0) / 1e5) / 10 }));
+console.log(JSON.stringify({ version, tutorial: /embed\/([^?]+)/.exec(files.get('video.html'))[1], files: files.size, megabytes: Math.round([...files.values()].reduce((n, d) => n + d.length, 0) / 1e5) / 10 }));

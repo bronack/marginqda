@@ -43,13 +43,19 @@ test('the folder for the website is complete, has its own version, and cannot sh
     assert.match(out.version, /^[0-9a-f]{16}$/); assert.ok(sw.includes("VERSION = '" + out.version + "'")); assert.equal(files.length, out.files);
     for (const f of files) assert.equal(prints[f], 'sha256-' + require('crypto').createHash('sha256').update(fs.readFileSync(path.join(one, f))).digest('base64'), f);
     for (const m of index.matchAll(/(?:src|href)="([^"#:]+)"/g)) assert.ok(files.includes(m[1]), m[1]);
-    for (const f of ['howto.html', 'sample.js', 'share-log.html', 'ai-cloud.html', 'ai-ollama.html', 'get-model.html', 'offline.js', ...fs.readdirSync(path.join(root, 'vendor')).filter(n => n.endsWith('.js')).map(n => 'vendor/' + n)]) assert.ok(files.includes(f), f);
+    for (const f of ['video.html', 'howto.html', 'sample.js', 'share-log.html', 'ai-cloud.html', 'ai-ollama.html', 'get-model.html', 'offline.js', ...fs.readdirSync(path.join(root, 'vendor')).filter(n => n.endsWith('.js')).map(n => 'vendor/' + n)]) assert.ok(files.includes(f), f);
     assert.match(index, /<meta name="margin-share" content="">/);
     assert.equal(fs.existsSync(path.join(one, 'test')), false); assert.equal(fs.existsSync(path.join(one, 'server')), false); assert.equal(fs.existsSync(path.join(one, 'api')), false);
     assert.match(fs.readFileSync(path.join(one, '.htaccess'), 'utf8'), /\^www/);
     const no = run(path.join(tmp, 'two'), 'api/share.php'); assert.equal(no.status, 1); assert.equal(fs.existsSync(path.join(tmp, 'two')), false);
     assert.equal(run(one).status, 1, 'never writes over a folder');
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+test('only the page with the tutorial may reach YouTube, and it holds no script', () => {
+  const page = read('video.html'), csp = /Content-Security-Policy" content="([^"]+)"/.exec(page)[1], style = /<style>([^]*?)<\/style>/.exec(page)[1];
+  assert.equal(csp, "default-src 'none'; style-src 'sha256-" + require('crypto').createHash('sha256').update(style).digest('base64') + "'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'");
+  assert.doesNotMatch(page, /<script/); assert.equal(page.match(/https:\/\/[^"' ;]+\/embed\/[\w-]+\?/g).length, 1);
+  assert.doesNotMatch(read('index.html') + read('video.js'), /youtu|ytimg/i);
 });
 test('the license page is in the app and on the website, and every file it names is there', () => {
   const page = read('license.html');

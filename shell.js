@@ -21,6 +21,10 @@
     }
     if (root.ResizeObserver) { var watch = new ResizeObserver(measure); watch.observe($bar); watch.observe($msg); watch.observe($foot); watch.observe($quick); }
     root.addEventListener('resize', measure);
+    // In a narrow window the help and settings come after the start screen, so that the start screen itself is what people see first.
+    var narrow = root.matchMedia('(max-width: 59.99rem)');
+    function place() { $(narrow.matches ? 'col' : 'left').append($('left-foot')); }
+    narrow.addEventListener('change', place); place();
 
     function pickMenu(name) {
       document.querySelectorAll('#menus button').forEach(function (b) {

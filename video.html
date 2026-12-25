@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The tutorial, opened by video.js after a press on Play. It has its own page so that only this page may reach YouTube, and marginQDA itself may not.
+     The one place for the video: the ID from its YouTube address, after /embed/ below. The picture before it plays is video-still.jpg. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-yIvySkJNcWOxdgIeie3kaTs6J4gVpQ/pTWTFDOFyN28='; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
+<title>marginQDA tutorial video</title>
+<style>html,body{margin:0;height:100%;background:#000}iframe{display:block;border:0;width:100%;height:100%}</style>
+</head>
+<body>
+<!-- YouTube plays only if it is told which website asks. It is told that and nothing more. The sandbox keeps it from leading this window elsewhere. -->
+<iframe src="https://www.youtube-nocookie.com/embed/aGHABnyrQEM?autoplay=1&amp;playsinline=1&amp;rel=0" title="marginQDA tutorial video" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation"></iframe>
+</body>
+</html>

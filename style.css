@@ -260,8 +260,8 @@ a { color:var(--accent); overflow-wrap:anywhere; }
 .mark .bracket { stroke:#ffd23f; }
 .mark .em { stroke:#fff; }
 #left { background:#14508c linear-gradient(180deg,#14508c 0%,#0d2c4e 100%); color:#fff; }
-#left :focus-visible { outline-color:#ffd23f; }
-#left a, #left .hint { color:#fff; }
+#left :focus-visible, #left-foot :focus-visible { outline-color:#ffd23f; }
+#left a, #left-foot a, #left .hint { color:#fff; }
 #left .note { border-color:#b9d3ec; }
 #col { min-width:0; display:flex; flex-direction:column; }
 #main { flex:1 0 auto; box-sizing:border-box; width:100%; padding:.5rem .75rem 1.5rem; }
@@ -316,6 +316,14 @@ body.home #left-foot { padding:.5rem 1.75rem 1.5rem; }
 #left-foot button { color:#fff; background:transparent; border-color:#fff; }
 #left-foot button:hover { background:rgba(255,255,255,.14); }
 body.home #main { padding:1.5rem 1.5rem 2rem; max-width:60rem; }
+#video { margin:0 0 1rem; }
+#video-play, #video iframe { display:block; box-sizing:border-box; width:100%; aspect-ratio:16/9; max-height:60vh; border:0; border-radius:6px; padding:0; background:#0d2b4d; }
+#video-play { position:relative; overflow:hidden; cursor:pointer; }
+#video-play[hidden] { display:none; }
+#video-play img { display:block; width:100%; height:100%; object-fit:cover; }
+#video-play span { position:absolute; left:51.5%; top:50%; transform:translate(-50%,-50%); display:flex; align-items:center; justify-content:center; box-sizing:border-box; width:max(2.75rem,10%); aspect-ratio:1; border-radius:50%; background:#fff; color:#0d2b4d; box-shadow:0 0 0 3px #0d2b4d; }
+#video-play:hover span { background:var(--chosen); }
+#video-play svg { width:55%; height:55%; margin-left:6%; fill:currentColor; }
 .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(10.4rem,100%),1fr)); gap:.75rem; }
 .tiles section { background:var(--tile); border:1px solid var(--soft); border-radius:6px; padding:.9rem; min-width:0; }
 .tiles .ico { width:1.7rem; height:1.7rem; }
@@ -419,10 +427,12 @@ body.codes .topbar .sizer, body.codes #pick-area, body.codes #mark-key, body.cod
   body:not(.home):not(.noproject):not(.howto) #left { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; }
   body:not(.home):not(.noproject) #menu-btn { display:block; margin-right:.75rem; color:#fff; background:transparent; border-color:#fff; }
   #quick .hint { display:none; }
-  body.home header { padding:1rem 1rem 0; }
-  body.home header .mark { width:3rem; height:3rem; }
-  body.home header h1 { font-size:1.8rem; }
-  body.home #left-foot { padding:.5rem 1rem 1rem; }
+  body.home header { padding:.6rem 1rem; }
+  body.home header .mark { width:2.4rem; height:2.4rem; margin:0 .3rem 0 -.3rem; display:inline-block; vertical-align:middle; }
+  body.home header h1 { font-size:1.6rem; margin:0; display:inline-block; vertical-align:middle; }
+  body.home header .tagline { margin:.3rem 0; }
+  body.home #main { padding-top:1rem; }
+  body.home #left-foot { padding:.5rem 1rem 1rem; background:#0d2c4e; color:#fff; }
   #nav { flex-basis:100%; padding-bottom:.75rem; }
   body:not(.menu) #nav, body:not(.menu) #bar { display:none; }
 }

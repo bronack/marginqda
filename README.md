@@ -97,6 +97,7 @@ marginQDA does not change these: project files and exports you saved before, ano
 - Then the browser asks `huggingface.co`, and the file servers it sends you to (`*.hf.co`), for the files of that one model. Like any download, they see your internet address. They get no project name, file name, recording or text, no cookies and no referring page.
 - The page itself cannot reach the internet. A small sandboxed frame (`get-model.html`) does the download and cannot see anything marginQDA keeps. Every file is checked against a known size and SHA-256 before it is used.
 - After the download, transcribing works with no internet.
+- **Watch the tutorial** plays a video from YouTube (`youtube-nocookie.com`). YouTube sees your internet address and the address of the website, and nothing from marginQDA. Only `video.html` can access YouTube. The page itself cannot.
 - **Check this computer** and **Test connection** for Ollama talk only to Ollama on this computer (`localhost:11434`).
 - **Set up the built-in AI**, for someone who chose it before, downloads one model from huggingface.co (about 1 GB), unless the browser has its own AI.
 - With your own key, the test asks the company for its list of models. After that, words go to that company only from projects where you allowed it.

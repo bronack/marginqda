@@ -2644,6 +2644,7 @@ async function run(url, label, origin) {
   await t16b(browser, url, label, origin, external, isLocal);
   await t18.e2eStart(browser, url, label);
   await t19(browser, url, label, origin, external, isLocal);
+  await require('./e2e-video.js')(browser, url, label, origin, external, isLocal);
   if (origin) await t18.e2eSite(browser);
   assert.equal(external.length, 0, 'network requests: ' + external);
   // storage blocked: warns, never says "saved"
