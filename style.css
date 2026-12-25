@@ -312,6 +312,7 @@ body.home header .mark { width:5.6rem; height:5.6rem; display:block; margin-left
 body.home header h1 { font-size:2.6rem; line-height:1.1; margin:.4rem 0 .5rem; }
 body.home .keep { color:#d5e5f5; }
 #left-foot a { display:inline-block; padding:.2rem 0; }
+#left-foot #support a { display:inline; }
 body.home #left-foot { padding:.5rem 1.75rem 1.5rem; }
 #left-foot button { color:#fff; background:transparent; border-color:#fff; }
 #left-foot button:hover { background:rgba(255,255,255,.14); }

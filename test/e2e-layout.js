@@ -236,6 +236,12 @@ module.exports = async function e2eLayout(browser, url, label, origin, external,
   await d.locator('#list-msg', { hasText: 'All marginQDA data kept here was removed.' }).waitFor();
   assert.equal(await d.evaluate(() => localStorage.length), 0, 'the old choice is removed with everything else');
 
+  // ----- the membership line: a plain link on the start screen, and gone inside a project -----
+  const support = d.locator('#left-foot #support'), join = support.getByRole('link', { name: 'membership (opens a new tab)' });
+  assert.equal(await support.textContent(), "Finding marginQDA useful? Consider an Avaworlds membership (opens a new tab) to help support and advance its development.");
+  assert.deepEqual(await join.evaluate(a => [a.href, a.target, a.rel]), ['https://avaworlds.com/members/', '_blank', 'noopener']);
+  assert.ok(await support.isVisible()); assert.equal(await d.locator('a[href*="avaworlds"]').count(), 1);
+
   // ----- the line at the bottom: the license, on every screen, and nothing else -----
   const license = d.locator('#foot').getByRole('link', { name: 'License and source code (opens a new tab)' });
   const [opened2] = await Promise.all([dark.waitForEvent('page'), license.click()]);
@@ -248,7 +254,7 @@ module.exports = async function e2eLayout(browser, url, label, origin, external,
   assert.ok(await d.getByRole('status').first().evaluate(e => { const b = e.getBoundingClientRect(), c = getComputedStyle(e); return b.width <= 1 && b.height <= 1 && c.display !== 'none' && c.visibility === 'visible' && !e.closest('[aria-hidden=true]') && e.getAttribute('aria-live') === 'polite'; }));
   await d.locator('[id^=open-btn-]').first().click();
   await d.waitForFunction(() => document.activeElement.id === 'project-h');
-  assert.ok(await license.isVisible());
+  assert.ok(await license.isVisible()); assert.equal(await support.isVisible(), false);
   for (const [id, to] of [['nav-codes', 'reader-h'], ['nav-memo', 'pmemo-h'], ['nav-export', 'export-h']]) {
     await d.locator('#' + id).click(); await d.waitForFunction(x => document.activeElement.id === x, to); await foot(id);
   }
