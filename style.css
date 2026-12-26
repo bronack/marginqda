@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 :root { --fg:#111; --bg:#fff; --muted:#44566a; --accent:#14508c; --line:#66788a; --soft:#c8d3de; --faint:#e6ecf2; --panel:#f4f7fa; --hover:#eaf1f8; --chosen:#d6e6f5; --tile:#e7eff7;
   --ok:#0b4d1f; --focus:#0057b8; --bad:#8a0000; --on:#fff; --navy:#0d2c4e;
-  --mark1:#ffe894; --mark2:#ffd24d; --mark3:#ffb83d; --pick:#cfe3ff; --markline:#8a6800; --tipbg:#fff; --bar:0px; --tools:0px; --foot:0px; --quick:0px; --job:0px; }
+  --mark1:#ffe894; --mark2:#ffd24d; --mark3:#ffb83d; --pick:#cfe3ff; --markline:#8a6800; --tipbg:#fff; --bar:0px; --back:0px; --tools:0px; --foot:0px; --quick:0px; --job:0px; }
 :root { color-scheme:light; }
 html { font-size:125%; scroll-padding:calc(var(--bar) + .5rem) 0 calc(var(--foot) + var(--job) + .5rem); }
 /* Only for the text: with this on the whole page, the browser would scroll with every letter typed in the bar itself. */
@@ -239,6 +239,15 @@ a { color:var(--accent); overflow-wrap:anywhere; }
 #fw-form > button { margin-top:1rem; }
 #fw-list p { margin:.25rem 0 0; }
 #fw-r-h:focus { outline:4px solid var(--focus); outline-offset:3px; }
+#sr-form input { width:100%; max-width:44rem; }
+#sr-form > button { margin-top:1rem; }
+#sr-result { margin-top:1rem; }
+#sr-list ul { list-style:none; padding:0; }
+#sr-list li { margin:.4rem 0; padding:0; border:0; }
+#sr-list li button { width:100%; max-width:60rem; text-align:left; font-weight:normal; overflow-wrap:anywhere; }
+#sr-list h4 { overflow-wrap:anywhere; }
+#sr-list li button[aria-current] { background:var(--chosen); box-shadow:inset 5px 0 0 var(--accent); }
+#sr-r-h:focus { outline:4px solid var(--focus); outline-offset:3px; }
 #fix-open { margin-bottom:.75rem; }
 .th-ps { margin:.25rem 0 1rem; }
 #qa-off { margin-top:1rem; }
@@ -291,6 +300,9 @@ a { color:var(--accent); overflow-wrap:anywhere; }
 /* A message that is not about one place on the screen stays on top until the next one. */
 #page-msg { position:sticky; top:var(--tools); z-index:2; margin:0; padding:.5rem 1rem; background:var(--panel); border-bottom:1px solid var(--soft); overflow-wrap:anywhere; }
 #page-msg:empty { padding:0; border:0; }
+/* The way back to a search, an answer or a theme stays in view under it for as long as the transcript is open. */
+#backbar { position:sticky; top:calc(var(--bar) - var(--back)); z-index:2; padding:.35rem .6rem; background:var(--panel); border-bottom:1px solid var(--soft); }
+body:not(.reader) #backbar, #backbar:has(> [hidden]) { display:none; }
 #quick-msg { flex-basis:100%; order:6; margin:0; font-size:.8rem; font-weight:bold; overflow-wrap:anywhere; }
 #quick-msg:empty { display:none; }
 #quick-msg.ok { color:var(--ok); }
@@ -353,8 +365,8 @@ body.home #main { padding:1.5rem 1.5rem 2rem; max-width:60rem; }
 #project .v-export, #project .v-memo, #project .v-files { display:none; }
 #project[data-view=files] .v-files, #project[data-view=files] .v-memo, #project[data-view=memo] .v-memo, #project[data-view=export] .v-export { display:block; }
 #project:not([data-view=files]) .list { display:none; }
-#project:not([data-view=files]) .detail, #ai, #ailog, #ask, #words, #themes { max-width:46rem; }
-#project h2, #ai h2, #ailog h2, #ask h2, #words h2, #themes h2 { margin-top:.5rem; }
+#project:not([data-view=files]) .detail, #ai, #ailog, #ask, #words, #search, #themes { max-width:46rem; }
+#project h2, #ai h2, #ailog h2, #ask h2, #words h2, #search h2, #themes h2 { margin-top:.5rem; }
 #project .detail section:first-child h3 { margin-top:.5rem; }
 #export-h:focus-visible { outline-offset:0; }
 
@@ -442,3 +454,6 @@ body.codes .topbar .sizer, body.codes #pick-area, body.codes #mark-key, body.cod
   #bar, #page-msg, #quick, #left { position:static !important; }
   .rgrid > #side, body.codes #side > #codebook { position:static !important; height:auto !important; }
 }
+/* T26: the merge question stays short enough to show with both answers on a phone, and long code names wrap */
+#ce-merge-text p { margin:.3rem 0; }
+#ce-merge-text p, #ce-merge-h { overflow-wrap:anywhere; }

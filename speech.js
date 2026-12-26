@@ -383,6 +383,121 @@
     return r;
   }
 
+  // ---------- where a passage is now, when it has to be certain (T25) ----------
+
+  var TOKEN = /[\p{L}\p{N}\p{M}'’]+|[^\s]/gu;   // words, and each other mark by itself
+  var NEAR = 50, MARGIN = 200, CELLS = 4e6, SMALL = 5;
+
+  function tokensAt(line) {
+    var out = [], m;
+    TOKEN.lastIndex = 0;
+    while ((m = TOKEN.exec(line))) out.push({ w: m[0], s: m.index, e: m.index + m[0].length });
+    return out;
+  }
+
+  // For each word of a, the word of b it certainly is, or -1: it has that partner in every longest match of the two lines.
+  // null if the lines are too long and too different to tell.
+  function certainPairs(a, b) {
+    var N = a.length, M = b.length, P = 0, S = 0, i, j, k;
+    while (P < N && P < M && a[P].w === b[P].w) P++;
+    while (S < N - P && S < M - P && a[N - 1 - S].w === b[M - 1 - S].w) S++;
+    // Equal ends far from any change are sure. Some are kept in, because a repeated word can match across the change.
+    var head = Math.max(0, P - MARGIN), tail = Math.max(0, S - MARGIN), n = N - head - tail, m = M - head - tail;
+    var left = Math.max(0, n - m) + NEAR, width = left + Math.max(0, m - n) + NEAR + 1;
+    if ((n + 1) * width > CELLS) return null;
+    var F = new Int32Array((n + 1) * width), B = new Int32Array((n + 1) * width);   // longest match before (i, j), and from (i, j) on
+    function inBand(i, j) { var d = j - i + left; return j >= 0 && j <= m && d >= 0 && d < width; }
+    function at(T, i, j) { return inBand(i, j) ? T[i * width + j - i + left] : -1e9; }
+    function same(i, j) { return a[head + i].w === b[head + j].w; }
+    function from(i) { return Math.max(0, i - left); }
+    function to(i) { return Math.min(m, i - left + width - 1); }
+    for (i = 0; i <= n; i++) for (j = from(i); j <= to(i); j++) {
+      F[i * width + j - i + left] = !i || !j ? 0 : Math.max(at(F, i - 1, j), at(F, i, j - 1), same(i - 1, j - 1) ? at(F, i - 1, j - 1) + 1 : 0);
+    }
+    for (i = n; i >= 0; i--) for (j = to(i); j >= from(i); j--) {
+      B[i * width + j - i + left] = i === n || j === m ? 0 : Math.max(at(B, i + 1, j), at(B, i, j + 1), same(i, j) ? at(B, i + 1, j + 1) + 1 : 0);
+    }
+    var best = at(B, 0, 0), pair = new Int32Array(N).fill(-1);
+    for (k = 0; k < head; k++) pair[k] = k;
+    for (k = 0; k < tail; k++) pair[N - 1 - k] = M - 1 - k;
+    for (i = 0; i < n; i++) {
+      var found = -1, many = false, skippable = false;
+      for (j = from(i); j <= to(i); j++) {
+        if (at(F, i, j) + at(B, i + 1, j) === best) skippable = true;
+        if (j < m && same(i, j) && at(F, i, j) + 1 + at(B, i + 1, j + 1) === best) { many = found >= 0; found = j; if (many) break; }
+      }
+      if (found >= 0 && !many && !skippable) pair[head + i] = head + found;
+    }
+    return pair;
+  }
+
+  // One corrected line, ready to be asked about many passages: place(from, to) gives the same stretch in the new line as [from, to], or null.
+  function linePlacer(oldLine, newLine) {
+    var a = tokensAt(oldLine), b = tokensAt(newLine), pair = certainPairs(a, b);
+    if (!pair) return function () { return null; };
+    var before = new Int32Array(a.length), after = new Int32Array(a.length), i, k = -1;
+    for (i = 0; i < a.length; i++) { before[i] = k; if (pair[i] >= 0) k = i; }
+    for (i = a.length - 1, k = a.length; i >= 0; i--) { after[i] = k; if (pair[i] >= 0) k = i; }
+    function letters(list, x, y) { var s = ''; for (var n = x; n <= y; n++) s += list[n].w; return s; }
+    // The new word where the passage starts (end false) or ends (end true), given the old words first..last that it has. -1 if not certain.
+    function edge(first, last, end) {
+      var i = end ? last : first;
+      if (pair[i] >= 0) return pair[i];
+      var p = before[i], r = after[i], q = p < 0 ? -1 : pair[p], s = r >= a.length ? b.length : pair[r];
+      var olds = r - p - 1, news = s - q - 1;
+      if (!news) return end ? (p >= first ? q : -1) : (r <= last ? s : -1);   // words taken out: what is left of the passage
+      var joined = letters(a, p + 1, r - 1) === letters(b, q + 1, s - 1);
+      if (!joined && (olds > SMALL || news > SMALL)) return -1;
+      for (var x = 0; x < olds; x++) for (var y = 0; y < news && !joined; y++) if (x !== y && a[p + 1 + x].w === b[q + 1 + y].w) return -1;   // moved about
+      if (end ? i === r - 1 : i === p + 1) {   // the passage goes to the edge of what changed
+        return olds === news || joined ? (end ? s - 1 : q + 1) : -1;
+      }
+      return olds === news ? q + i - p : -1;
+    }
+    // Index of the first word that ends after off.
+    function wordAt(off) {
+      var lo = 0, hi = a.length;
+      while (lo < hi) { var mid = (lo + hi) >> 1; if (a[mid].e > off) hi = mid; else lo = mid + 1; }
+      return lo;
+    }
+    return function (from, to) {
+      var first = wordAt(from), last = wordAt(to - 1);
+      if (last >= a.length || first > last || a[first].s > from) return null;
+      var x = edge(first, last, false), y = edge(first, last, true);
+      if (x < 0 || y < x) return null;
+      var inX = from - a[first].s, inY = to - a[last].s;
+      if (pair[first] < 0 && inX) return null;
+      if (pair[last] < 0 && to !== a[last].e) return null;
+      return [b[x].s + inX, pair[last] >= 0 ? b[y].s + inY : b[y].e];
+    };
+  }
+
+  // place({ start, end }) gives where that passage of oldText is in newText, or null if that cannot be told for certain.
+  // Each changed line is compared once, however many passages are asked about.
+  function placer(oldText, newText) {
+    var was = C.paragraphs(oldText), now = C.paragraphs(newText), lines = new Map();
+    function spot(off, end) {
+      var i = C.paraIndexAt(was, end ? off - 1 : off), a = oldText.slice(was[i].start, was[i].end), b = newText.slice(now[i].start, now[i].end);
+      return { i: i, off: off - was[i].start, a: a, b: b };
+    }
+    function inLine(i, a, b, from, to) {
+      if (from < 0 || to > a.length || from >= to) return null;
+      if (a === b) return [from, to];
+      if (!lines.has(i)) lines.set(i, linePlacer(a, b));
+      return lines.get(i)(from, to);
+    }
+    return function (r) {
+      if (was.length !== now.length) return null;
+      var s = spot(r.start, false), e = spot(r.end, true);
+      if (s.i === e.i) {
+        var got = inLine(s.i, s.a, s.b, s.off, e.off);
+        return got && { start: now[s.i].start + got[0], end: now[s.i].start + got[1] };
+      }
+      var head = inLine(s.i, s.a, s.b, s.off, s.a.length), tail = inLine(e.i, e.a, e.b, 0, e.off);   // it runs over lines
+      return head && tail && { start: now[s.i].start + head[0], end: now[e.i].start + tail[1] };
+    };
+  }
+
   // The user corrected the line text[start, end). codings and memos are records with start, end and text (offsets in
   // the whole transcript). Returns { text, marks, codings, memos } with the records in the order given, with
   // confirm: [{ what: 'code' | 'memo', before, after }] when the person should agree to what will be covered, or
@@ -465,6 +580,6 @@
   }
 
   var api = { chunks: chunks, isQuiet: isQuiet, build: build, lineTimes: lineTimes, timeAt: timeAt,
-    checkMarks: checkMarks, tokens: tokens, editLine: editLine, movePassage: movePassage, fmtLeft: fmtLeft, estimate: estimate, recommend: recommend };
+    checkMarks: checkMarks, tokens: tokens, editLine: editLine, movePassage: movePassage, placer: placer, fmtLeft: fmtLeft, estimate: estimate, recommend: recommend };
   if (isNode) module.exports = api; else root.MarginSpeech = api;
 })(typeof window !== 'undefined' ? window : globalThis);

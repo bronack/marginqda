@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { createStore, memoryBackend } = require('../store.js');
+const S = require('../speech.js'), W = require('../words.js');
 
 test('create trims and keeps a project', async () => {
   const s = createStore(memoryBackend());
@@ -1015,4 +1016,605 @@ test('a finished transcript can be saved after its recording is gone, linked to 
   assert.equal((await w.s.getFile(r.file.id)).timing.recordingId, null);
   await w.s.deleteProject(w.project.id);
   assert.equal((await w.s.addTranscript(w.project.id, w.rec.id, Object.assign({}, w.made, { unlinked: 'talk.wav' }))).missing, 'project');
+});
+
+// ---- delete a code (T25) ----
+const TWO_LINES = 'Alpha beta gamma.\n\nDelta epsilon zeta.';
+async function deleteSetup() {
+  const backend = memoryBackend(), s = createStore(backend);
+  const project = (await s.create('P')).project;
+  const file = (await s.addFile(project.id, prepared('t.txt', TWO_LINES))).file;
+  const made = async name => (await s.createCode(project.id, name)).code;
+  const top = await made('Top'), mid = await made('Mid'), low = await made('Low');
+  await s.updateCode(mid.id, { parentId: top.id, description: 'About mid', example: 'Like this', memo: 'My memo' });
+  await s.updateCode(low.id, { parentId: mid.id });
+  await s.addCodings(project.id, file.id, [mid.id, top.id], { start: 0, end: 5 });
+  await s.addCodings(project.id, file.id, [mid.id], { start: 19, end: 24 });
+  const rec = async id => (await s.listCodes(project.id)).find(c => c.id === id);
+  const all = async () => ({ codes: await s.listCodes(project.id), codings: (await s.listCodings(project.id)).sort((a, b) => a.id < b.id ? -1 : 1),
+    files: await s.getFile(file.id), memos: await s.listPassageMemos(file.id), log: await s.listAiLog(project.id) });
+  const del = async id => { const ask = await s.deleteCode(id); return s.deleteCode(id, ask.confirm); };
+  return { backend, s, project, file, top, mid, low, rec, all, del };
+}
+
+// Everything stored for a project's codes, to compare before a delete and after its Undo.
+async function everything(s, projectId) {
+  const byId = (a, b) => a.id < b.id ? -1 : 1, memos = [];
+  for (const f of await s.listFiles(projectId)) memos.push(...await s.listPassageMemos(f.id));
+  return { codes: (await s.listCodes(projectId)).sort(byId), codings: (await s.listCodings(projectId)).sort(byId), memos: memos.sort(byId) };
+}
+
+test('Undo of a delete brings back every coding when two transcripts, or two recordings, have the code at the same place', async () => {
+  for (const kind of ['transcript', 'recording']) {
+    const s = createStore(memoryBackend()), project = (await s.create('P')).project;
+    const k = (await s.createCode(project.id, 'Hello')).code;
+    for (const name of ['one', 'two']) {
+      const made = kind === 'transcript' ? prepared(name + '.txt', 'Hello there.') : { name: name + '.mp3', kind: 'audio', mime: 'audio/mpeg', blob: new Blob(['x']), duration: 60, words: 0, bytes: 1 };
+      const file = (await s.addFile(project.id, made)).file;
+      await s.addCodings(project.id, file.id, [k.id], { start: 0, end: 5 });
+      await s.setPassageMemo(project.id, file.id, 0, 5, 'memo on ' + name);
+    }
+    const before = await everything(s, project.id);
+    assert.equal(before.codings.length, 2, kind);
+    const r = await s.deleteCode(k.id, (await s.deleteCode(k.id)).confirm);
+    await s.restoreCode(r.undo);
+    assert.deepEqual(await everything(s, project.id), before, kind);
+  }
+});
+
+test('delete a code asks first, then takes it and its codings, and Undo puts back exactly what was', async () => {
+  const { s, file, top, mid, low, rec, all, del, project } = await deleteSetup();
+  await s.setPassageMemo(project.id, file.id, 0, 5, 'on the passage');
+  const before = await all(), whole = await everything(s, project.id);
+  const ask = await s.deleteCode(mid.id);
+  assert.deepEqual(ask.confirm, { name: 'Mid', passages: 2, stretches: 0, under: 1, details: ['description', 'example', 'memo'] });
+  assert.deepEqual(await all(), before, 'asking changes nothing');
+  const r = await del(mid.id);
+  assert.equal(r.passages, 2);
+  const after = await all();
+  assert.equal(await rec(mid.id), undefined);
+  assert.equal((await rec(low.id)).parentId, top.id, 'moved up to the parent');
+  assert.deepEqual(after.codings.map(c => c.codeId), [top.id]);
+  assert.deepEqual([after.files, after.memos, after.log], [before.files, before.memos, before.log]);
+  const u = await s.restoreCode(r.undo);
+  assert.deepEqual([u.renamed, u.topLevel, u.unmoved, u.gone, u.left], [false, false, 0, { passages: 0, stretches: 0 }, []]);
+  assert.deepEqual(await all(), before);
+  assert.deepEqual(await everything(s, project.id), whole);
+  assert.match((await s.restoreCode(r.undo)).error, /already back/);
+});
+
+test('a code under a top code goes to the top level, and stretches of time are counted apart', async () => {
+  const { s, project, del } = await deleteSetup();
+  const rec = (await s.addFile(project.id, { name: 'a.mp3', kind: 'audio', mime: 'audio/mpeg', blob: new Blob(['x']), duration: 60, words: 0, bytes: 1 })).file;
+  const solo = (await s.createCode(project.id, 'Solo')).code, kid = (await s.createCode(project.id, 'Kid')).code;
+  await s.updateCode(kid.id, { parentId: solo.id });
+  await s.addCodings(project.id, rec.id, [solo.id], { start: 1, end: 5 });
+  assert.deepEqual((await s.deleteCode(solo.id)).confirm, { name: 'Solo', passages: 0, stretches: 1, under: 1, details: [] });
+  const before = await everything(s, project.id);
+  const r = await del(solo.id);
+  assert.equal((await s.listCodes(project.id)).find(c => c.id === kid.id).parentId, null);
+  await s.restoreCode(r.undo);
+  assert.deepEqual(await everything(s, project.id), before);
+  assert.equal((await s.listFileCodings(rec.id)).length, 1);
+});
+
+test('delete asks again when things changed since the question', async () => {
+  const { s, project, file, mid } = await deleteSetup();
+  const ask = await s.deleteCode(mid.id);
+  await s.addCodings(project.id, file.id, [mid.id], { start: 6, end: 10 });
+  const again = await s.deleteCode(mid.id, ask.confirm);
+  assert.equal(again.confirm.passages, 3);
+  assert.equal((await s.listCodings(project.id)).filter(c => c.codeId === mid.id).length, 3, 'nothing was deleted');
+  assert.match((await s.deleteCode('nope')).error, /could not be found/);
+});
+
+test('Undo of a delete: name taken, parent gone, a child moved since', async () => {
+  const { s, project, top, mid, low, rec, del } = await deleteSetup();
+  const r = await del(mid.id);
+  const newer = (await s.createCode(project.id, 'mid')).code;   // another window used the name
+  await s.updateCode(low.id, { parentId: newer.id });
+  await del(top.id);                                            // and the old parent is gone
+  const u = await s.restoreCode(r.undo);
+  assert.deepEqual([u.renamed, u.topLevel, u.unmoved], [true, true, 1]);
+  assert.equal((await rec(mid.id)).name, 'Mid (2)');
+  assert.equal((await rec(mid.id)).parentId, null);
+  assert.equal((await rec(mid.id)).memo, 'My memo');
+  assert.equal((await rec(newer.id)).name, 'mid', 'the newer code is left alone');
+  assert.equal((await rec(low.id)).parentId, newer.id, 'the newer move is kept');
+});
+
+test('Undo of a delete leaves out a removed transcript, and says how many', async () => {
+  const { s, project, file, mid, del } = await deleteSetup();
+  const r = await del(mid.id);
+  await s.removeFile(file.id);
+  const u = await s.restoreCode(r.undo);
+  assert.deepEqual(u.gone, { passages: 2, stretches: 0 });
+  assert.equal((await s.listCodings(project.id)).length, 0);
+  assert.ok((await s.listCodes(project.id)).some(c => c.id === mid.id));
+});
+
+test('Undo of a delete follows a passage whose line moved, and takes the words as they are now', async () => {
+  const { backend, s, file, mid, del } = await deleteSetup();
+  const mine = async () => (await s.listFileCodings(file.id)).filter(c => c.codeId === mid.id).map(c => [c.start, c.text]);
+  const retype = async text => backend.putFile(Object.assign({}, await s.getFile(file.id), { text }));
+  const r = await del(mid.id);
+  await retype('Alpha beta gamma, more.\n\nDelta epsilon zeta.');
+  assert.deepEqual((await s.restoreCode(r.undo)).left, []);
+  assert.deepEqual(await mine(), [[0, 'Alpha'], [25, 'Delta']]);
+
+  const r2 = await del(mid.id);
+  await retype('Alpha beta gamma, more.\n\nOther epsilon zeta.');   // one word for one word: the place is known
+  assert.deepEqual((await s.restoreCode(r2.undo)).left, []);
+  assert.deepEqual(await mine(), [[0, 'Alpha'], [25, 'Other']]);
+
+  const r3 = await del(mid.id);
+  await retype('Alpha beta gamma, more.\n\nepsilon zeta.');   // the word was taken out
+  assert.deepEqual((await s.restoreCode(r3.undo)).left, ['Other']);
+  assert.deepEqual(await mine(), [[0, 'Alpha']]);
+});
+
+test('Undo of a delete puts the code back on a passage whose spelling was fixed since', async () => {
+  const { s, project } = await deleteSetup();
+  const text = 'We met Serano at noon. Serano left.';
+  const file = (await s.addFile(project.id, prepared('s.txt', text))).file;
+  const k = (await s.createCode(project.id, 'Who')).code;
+  await s.addCodings(project.id, file.id, [k.id], { start: 0, end: 22 });
+  await s.addCodings(project.id, file.id, [k.id], { start: 23, end: 29 });
+  const r = await s.deleteCode(k.id, (await s.deleteCode(k.id)).confirm);
+  const edits = [7, 23].map(at => ({ start: at, end: at + 6, was: 'Serano', now: 'Serrano' }));
+  assert.ok((await s.fixWords(project.id, [{ fileId: file.id, length: text.length, edits }])).undo);
+  assert.deepEqual((await s.restoreCode(r.undo)).left, []);
+  assert.deepEqual((await s.listFileCodings(file.id)).map(c => [c.start, c.end, c.text]),
+    [[0, 23, 'We met Serrano at noon.'], [24, 31, 'Serrano']]);
+});
+
+test('Undo of a delete never puts a code on what could be the wrong copy of a word', async () => {
+  const at = (was, now, start, end) => S.placer(was, now)({ start, end });
+  // "the" became "the cat": which "cat" is the coded one cannot be told
+  assert.equal(at('a the cat cat the a cat the', 'a the cat cat cat the cat a cat the cat', 10, 13), null);
+  assert.equal(at('cat dog', 'dog cat', 0, 3), null);
+  assert.equal(at('one cat cat two', 'one cat two', 4, 7), null);
+  // and these can be told
+  assert.deepEqual(at('see SantaNoeta now', 'see Santa Noeta now', 4, 14), { start: 4, end: 15 });
+  assert.deepEqual(at('um the bus', 'the bus', 0, 10), { start: 0, end: 7 });
+  assert.deepEqual(at('A Serano b.\n\nSerano c.', 'A Serrano b.\n\nSerrano c.', 2, 19), { start: 2, end: 21 });
+});
+
+test('after any word fix, a passage is placed where the fix moved it, or nowhere', () => {
+  const words = ['a', 'the', 'cat', 'sat'];
+  let seed = 7, placed = 0, wrong = 0;
+  const pick = n => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  for (let run = 0; run < 4000; run++) {
+    const line = Array.from({ length: 4 + pick(8) }, () => words[pick(4)]), text = line.join(' ');
+    const spots = [];
+    let off = 0;
+    line.forEach(w => { spots.push({ start: off, end: off + w.length, w }); off += w.length + 1; });
+    const from = words[pick(4)], to = [words[pick(4)], 'dog', from + ' cat', 'the ' + from][pick(4)];
+    const edits = spots.filter(x => x.w === from && pick(3)).map(x => ({ start: x.start, end: x.end, was: from, now: to }));
+    if (!edits.length || from === to) continue;
+    const i = pick(line.length), j = i + pick(line.length - i), range = { start: spots[i].start, end: spots[j].end };
+    const fixed = W.apply(text, null, [Object.assign({ fileId: 'f', text: text.slice(range.start, range.end) }, range)], [], edits);
+    const got = S.placer(text, fixed.text)(range);
+    if (!got) continue;
+    placed++;
+    // Exactly where the fix moved it. Only when the fix added a word can this be narrower: the words that were coded, without the added one.
+    const app = fixed.codings[0], added = to.indexOf(' ') > 0;
+    if (added ? got.start < app.start || got.end > app.end : got.start !== app.start || got.end !== app.end) wrong++;
+  }
+  assert.ok(placed > 1000, 'placed ' + placed);
+  assert.equal(wrong, 0, wrong + ' of ' + placed + ' placed on other words');
+});
+
+test('placing many passages in a large transcript compares each changed line once', () => {
+  const lines = Array.from({ length: 4000 }, (_, i) => 'Line ' + i + ' says that we met Serano at the market and walked home together.');
+  const was = lines.join('\n\n'), now = was.split('Serano').join('Serrano');
+  const at = S.placer(was, now), t0 = Date.now();
+  let off = 0;
+  lines.forEach(line => { const got = at({ start: off, end: off + line.length }); assert.equal(now.slice(got.start, got.end), line.replace('Serano', 'Serrano')); off += line.length + 2; });
+  assert.ok(Date.now() - t0 < 2000, (Date.now() - t0) + ' ms');
+});
+
+test('Undo of a delete after the project is gone puts nothing back', async () => {
+  const { s, project, mid, del } = await deleteSetup();
+  const r = await del(mid.id);
+  await s.deleteProject(project.id);
+  assert.match((await s.restoreCode(r.undo)).error, /nothing was put back/);
+});
+
+test('deleteCode leaves removeCode refusing a used code', async () => {
+  const { s, mid } = await deleteSetup();
+  assert.match((await s.removeCode(mid.id)).error, /has passages/);
+});
+
+// ---- merge two codes (T26) ----
+async function mergeSetup() {
+  const x = await deleteSetup();
+  const { s, project, file } = x;
+  const keep = (await s.createCode(project.id, 'Keep')).code;
+  await s.updateCode(keep.id, { description: 'About keep', memo: 'Keep memo' });
+  await s.addCodings(project.id, file.id, [keep.id], { start: 0, end: 5 });   // the same place as one of Mid's
+  const merge = async (from, into) => { const ask = await s.mergeCodes(from, into); return s.mergeCodes(from, into, ask.confirm); };
+  const on = async id => (await s.listFileCodings(file.id)).filter(c => c.codeId === id).map(c => c.start);
+  return Object.assign(x, { keep, merge, on });
+}
+
+test('merge asks first, moves every coding once, joins the texts, and Undo puts back exactly what was', async () => {
+  const { s, project, file, top, mid, low, keep, rec, all, merge, on } = await mergeSetup();
+  await s.setPassageMemo(project.id, file.id, 0, 5, 'on the passage');
+  const tape = (await s.addFile(project.id, { name: 'a.mp3', kind: 'audio', mime: 'audio/mpeg', blob: new Blob(['x']), duration: 60, words: 0, bytes: 1 })).file;
+  await s.addCodings(project.id, tape.id, [mid.id], { start: 1, end: 5 });
+  const before = await all(), kept = await rec(keep.id);
+  const ask = await s.mergeCodes(mid.id, keep.id);
+  assert.deepEqual(ask.confirm, { name: 'Mid', into: 'Keep', passages: 2, stretches: 1, both: { passages: 1, stretches: 0 }, under: 1, details: ['description', 'example', 'memo'], up: false });
+  assert.deepEqual(await all(), before, 'asking changes nothing');
+  const r = await merge(mid.id, keep.id);
+  assert.equal(await rec(mid.id), undefined);
+  assert.deepEqual(await rec(keep.id), Object.assign({}, kept, { description: 'About keep\nAbout mid', example: 'Like this', memo: 'Keep memo\nMy memo' }));
+  assert.deepEqual(await on(keep.id), [0, 19]);
+  assert.deepEqual(await on(mid.id), []);
+  assert.deepEqual(await on(top.id), [0], 'another code on the same place is left alone');
+  assert.equal((await s.listFileCodings(tape.id))[0].codeId, keep.id);
+  assert.equal((await rec(low.id)).parentId, keep.id);
+  const after = await all();
+  assert.deepEqual([after.files, after.memos, after.log], [before.files, before.memos, before.log]);
+  const u = await s.restoreMerge(r.undo);
+  assert.deepEqual([u.renamed, u.topLevel, u.unmoved, u.gone, u.left, u.changedSince, u.edited, u.stayed], [false, false, 0, { passages: 0, stretches: 0 }, [], { passages: 0, stretches: 0 }, [], false]);
+  assert.deepEqual(await all(), before);
+  assert.match((await s.restoreMerge(r.undo)).error, /already back/);
+});
+
+test('merge puts back doubles that were within the merged code', async () => {
+  const { backend, s, keep, mid, all, merge } = await mergeSetup();
+  const one = (await s.listCodings((await s.list())[0].id)).find(c => c.codeId === mid.id && c.start === 19);
+  await backend.putCodings([Object.assign({}, one, { id: 'twin' })]);
+  const before = await all();
+  const r = await merge(mid.id, keep.id);
+  assert.equal((await all()).codings.filter(c => c.codeId === keep.id && c.start === 19).length, 1);
+  await s.restoreMerge(r.undo);
+  assert.deepEqual(await all(), before);
+});
+
+for (const [what, pick] of [['the kept code under the merged one', s => [s.mid, s.low]], ['far under it', s => [s.top, s.low]],
+  ['the merged code under the kept one', s => [s.low, s.top]], ['a child of the merged one above the kept one', s => [s.top, s.keep]]]) {
+  test('merge with nesting: ' + what, async () => {
+    const x = await mergeSetup(), { s, mid, all, merge, rec } = x;
+    if (what.startsWith('a child')) await s.updateCode(x.keep.id, { parentId: x.low.id });
+    const [from, into] = pick(x), before = await all(), oldParent = (await rec(from.id)).parentId || null;
+    const below = what !== 'the merged code under the kept one';
+    const r = await merge(from.id, into.id);
+    const codes = (await all()).codes, ids = new Set(codes.map(c => c.id));
+    for (const c of codes) {
+      assert.ok(!c.parentId || ids.has(c.parentId), 'no parent that is gone');
+      let at = c, seen = new Set();
+      while (at && at.parentId) { assert.ok(!seen.has(at.id), 'no loop'); seen.add(at.id); at = codes.find(k => k.id === at.parentId); }
+    }
+    if (below) assert.equal((await rec(into.id)).parentId || null, oldParent, 'takes the old place');
+    if (from === x.top) assert.equal((await rec(mid.id)).parentId, into.id);
+    const u = await s.restoreMerge(r.undo);
+    assert.deepEqual([u.unmoved, u.stayed], [0, false]);
+    assert.deepEqual(await all(), before);
+  });
+}
+
+test('merge is refused, with nothing changed, when a joined field would be too long', async () => {
+  const { s, mid, keep, all } = await mergeSetup();
+  await s.updateCode(keep.id, { description: 'd'.repeat(2000 - 'About mid'.length), memo: 'm'.repeat(20000) });
+  const before = await all();
+  const r = await s.mergeCodes(mid.id, keep.id);
+  assert.match(r.error, /Shorten the description of "Mid" or "Keep"/);
+  assert.match(r.error, /Shorten the memo of/);
+  assert.deepEqual(await all(), before);
+  await s.updateCode(keep.id, { description: 'd'.repeat(1999 - 'About mid'.length), memo: '' });
+  assert.ok((await s.mergeCodes(mid.id, keep.id)).confirm, 'exactly at the limit is allowed');
+});
+
+test('merge asks again after a change, and refuses itself or a code that is gone', async () => {
+  const { s, project, file, mid, keep, all } = await mergeSetup();
+  const ask = await s.mergeCodes(mid.id, keep.id);
+  await s.addCodings(project.id, file.id, [mid.id], { start: 6, end: 10 });
+  assert.equal((await s.mergeCodes(mid.id, keep.id, ask.confirm)).confirm.passages, 3);
+  const before = await all();
+  assert.match((await s.mergeCodes(mid.id, mid.id)).error, /different code/);
+  assert.match((await s.mergeCodes(mid.id, 'nope')).error, /to keep could not be found/);
+  assert.match((await s.mergeCodes('nope', keep.id)).error, /could not be found/);
+  assert.deepEqual(await all(), before);
+});
+
+test('Undo of a merge never overwrites newer work', async () => {
+  const { s, project, file, top, mid, low, keep, rec, merge, on } = await mergeSetup();
+  const r = await merge(mid.id, keep.id);
+  await s.updateCode(keep.id, { description: 'Written since' });
+  await s.addCodings(project.id, file.id, [keep.id], { start: 6, end: 10 });
+  const moved = (await s.listFileCodings(file.id)).find(c => c.codeId === keep.id && c.start === 19);
+  await s.removeCodings([moved.id]);
+  const newer = (await s.createCode(project.id, 'mid')).code;
+  await s.updateCode(low.id, { parentId: top.id });
+  const u = await s.restoreMerge(r.undo);
+  assert.deepEqual([u.renamed, u.unmoved, u.changedSince, u.edited, u.kept], [true, 1, { passages: 1, stretches: 0 }, ['description'], 'Keep']);
+  assert.equal((await rec(keep.id)).description, 'Written since');
+  assert.equal((await rec(keep.id)).memo, 'Keep memo', 'what was not edited goes back');
+  assert.equal((await rec(keep.id)).example, undefined);
+  assert.equal((await rec(mid.id)).name, 'Mid (2)');
+  assert.equal((await rec(mid.id)).memo, 'My memo');
+  assert.equal((await rec(low.id)).parentId, top.id);
+  assert.equal((await rec(newer.id)).name, 'mid');
+  assert.deepEqual(await on(keep.id), [0, 6], 'the added one stays, the removed one does not come back');
+  assert.deepEqual(await on(mid.id), [0]);
+});
+
+test('Undo of a merge when the kept code was moved, or deleted', async () => {
+  const { s, project, mid, low, keep, top, rec, merge } = await mergeSetup();
+  const other = (await s.createCode(project.id, 'Other')).code;
+  const r = await merge(mid.id, low.id);                 // Low was under Mid and takes its place under Top
+  await s.updateCode(low.id, { parentId: other.id });
+  const u = await s.restoreMerge(r.undo);
+  assert.equal(u.stayed, true);
+  assert.equal((await rec(low.id)).parentId, other.id);
+  assert.equal((await rec(mid.id)).parentId, top.id);
+
+  const r2 = await merge(mid.id, keep.id);
+  const ask = await s.deleteCode(keep.id);
+  await s.deleteCode(keep.id, ask.confirm);
+  const u2 = await s.restoreMerge(r2.undo);
+  assert.equal(u2.kept, null);
+  assert.deepEqual(u2.changedSince, { passages: 0, stretches: 0 });
+  assert.equal(await rec(keep.id), undefined, 'a deleted code stays deleted');
+  assert.deepEqual((await s.listCodings(project.id)).filter(c => c.codeId === mid.id).map(c => c.start).sort((a, b) => a - b), [0, 19], 'the merged code has its passages again');
+});
+
+test('Undo of a merge with a removed transcript, corrected words, or no project', async () => {
+  const { backend, s, project, file, mid, keep, merge, on } = await mergeSetup();
+  const r = await merge(mid.id, keep.id);
+  await backend.putFile(Object.assign({}, await s.getFile(file.id), { text: 'beta gamma.\n\nDelta epsilon zeta.' }));   // the coded word was taken out
+  const u = await s.restoreMerge(r.undo);
+  assert.deepEqual(u.left, ['Alpha'], 'the double whose words are gone is left out, and named');
+  assert.deepEqual(await on(mid.id), [19]);
+
+  const r2 = await merge(mid.id, keep.id);
+  await s.removeFile(file.id);
+  assert.deepEqual((await s.restoreMerge(r2.undo)).gone, { passages: 1, stretches: 0 });
+  const r3 = await merge(mid.id, keep.id);
+  await s.deleteProject(project.id);
+  assert.match((await s.restoreMerge(r3.undo)).error, /nothing was put back/);
+});
+
+test('both Undos put back codings at the same positions in two transcripts, and follow a fixed spelling', async () => {
+  const { s, project } = await mergeSetup();
+  const text = 'We met Serano at noon.';
+  const made = async n => (await s.createCode(project.id, n)).code;
+  const add = async n => (await s.addFile(project.id, prepared(n, text))).file;
+  const a = await add('one.txt'), b = await add('two.txt'), from = await made('From'), into = await made('Into');
+  for (const f of [a, b]) await s.addCodings(project.id, f.id, [from.id, into.id], { start: 0, end: 22 });
+  const mine = async id => (await s.listCodings(project.id)).filter(c => c.codeId === id).map(c => c.text).sort();
+  const whole = ['We met Serano at noon.', 'We met Serano at noon.'];
+  const m = await s.mergeCodes(from.id, into.id, (await s.mergeCodes(from.id, into.id)).confirm);
+  await s.restoreMerge(m.undo);
+  assert.deepEqual(await mine(from.id), whole, 'both doubles come back');
+  const del = await s.deleteCode(from.id, (await s.deleteCode(from.id)).confirm);
+  await s.restoreCode(del.undo);
+  assert.deepEqual(await mine(from.id), whole, 'both come back after a delete');
+  const again = await s.mergeCodes(from.id, into.id, (await s.mergeCodes(from.id, into.id)).confirm);
+  const edits = [{ start: 7, end: 13, was: 'Serano', now: 'Serrano' }];
+  assert.ok((await s.fixWords(project.id, [a, b].map(f => ({ fileId: f.id, length: text.length, edits })))).undo);
+  assert.deepEqual((await s.restoreMerge(again.undo)).left, []);
+  assert.deepEqual(await mine(from.id), ['We met Serrano at noon.', 'We met Serrano at noon.']);
+  assert.deepEqual(await mine(into.id), ['We met Serrano at noon.', 'We met Serrano at noon.']);
+});
+
+test('merge and its Undo never treat the same place in two files as a double: two transcripts, two recordings', async () => {
+  const s = createStore(memoryBackend()), project = (await s.create('Same places')).project;
+  const add = async f => (await s.addFile(project.id, f)).file;
+  const tape = n => ({ name: n, kind: 'audio', mime: 'audio/mpeg', blob: new Blob(['x']), duration: 60, words: 0, bytes: 1 });
+  const files = [await add(prepared('one.txt', 'Alpha beta.')), await add(prepared('two.txt', 'Alpha beta.')), await add(tape('one.mp3')), await add(tape('two.mp3'))];
+  const made = async n => (await s.createCode(project.id, n)).code;
+  const from = await made('From'), into = await made('Into');
+  for (const [i, f] of files.entries()) {
+    const range = i < 2 ? { start: 0, end: 5 } : { start: 1, end: 5 };
+    // the kept code is only on the first transcript and the first recording, at places the others share
+    await s.addCodings(project.id, f.id, i % 2 ? [from.id] : [from.id, into.id], range);
+    await s.setPassageMemo(project.id, f.id, range.start, range.end, 'On ' + f.name);
+  }
+  const all = async () => ({ codes: await s.listCodes(project.id), codings: (await s.listCodings(project.id)).sort((a, b) => a.id < b.id ? -1 : 1),
+    files: await Promise.all(files.map(f => s.getFile(f.id))), memos: await Promise.all(files.map(f => s.listPassageMemos(f.id))), log: await s.listAiLog(project.id) });
+  const before = await all();
+  const ask = await s.mergeCodes(from.id, into.id);
+  assert.deepEqual([ask.confirm.passages, ask.confirm.stretches, ask.confirm.both], [2, 2, { passages: 1, stretches: 1 }]);
+  const r = await s.mergeCodes(from.id, into.id, ask.confirm);
+  assert.deepEqual((await all()).codings.map(c => [c.codeId, c.fileId]).sort(), files.map(f => [into.id, f.id]).sort(), 'one coding in each of the four files');
+  const u = await s.restoreMerge(r.undo);
+  assert.deepEqual([u.gone, u.left, u.changedSince], [{ passages: 0, stretches: 0 }, [], { passages: 0, stretches: 0 }]);
+  assert.deepEqual(await all(), before);
+});
+
+// ---- a removed transcript comes back after a merge ----
+async function removedSetup() {
+  const backend = memoryBackend(), s = createStore(backend), project = (await s.create('P')).project;
+  const file = (await s.addFile(project.id, prepared('anna.txt', 'We love Santa Noeta now.'))).file;
+  const made = async n => (await s.createCode(project.id, n)).code;
+  const bus = await made('Bus'), travel = await made('Travel'), far = await made('Far');
+  await s.addCodings(project.id, file.id, [bus.id], { start: 0, end: 7 });
+  await s.addCodings(project.id, file.id, [bus.id, travel.id], { start: 8, end: 19 });
+  const merge = async (a, b) => s.mergeCodes(a.id, b.id, (await s.mergeCodes(a.id, b.id)).confirm);
+  const names = new Map([[bus.id, 'Bus'], [travel.id, 'Travel'], [far.id, 'Far']]);
+  const has = async () => (await s.listCodings(project.id)).map(c => names.get(c.codeId) + ' ' + c.start).sort();
+  const remove = async () => s.removeFile(file.id);
+  const back = async r => s.restoreFile(r.file, r.codings, r.memos);
+  return { backend, s, project, file, bus, travel, far, merge, has, remove, back };
+}
+
+test('a removed transcript comes back with the merged code\'s passages on the kept code, with no doubles', async () => {
+  const x = await removedSetup();
+  const gone = await x.remove();
+  await x.merge(x.bus, x.travel);
+  assert.equal((await x.back(gone)).lostTags, 0);
+  assert.deepEqual(await x.has(), ['Travel 0', 'Travel 8']);
+});
+
+test('and after a second merge, and Undo of that merge', async () => {
+  const x = await removedSetup();
+  const gone = await x.remove();
+  await x.merge(x.bus, x.travel);
+  const second = await x.merge(x.travel, x.far);
+  assert.equal((await x.back(gone)).lostTags, 0);
+  assert.deepEqual(await x.has(), ['Far 0', 'Far 8']);
+  await x.s.restoreMerge(second.undo);
+  assert.deepEqual(await x.has(), ['Travel 0', 'Travel 8'], 'back to the code the first merge kept');
+});
+
+test('and after the merge was undone, on their own codes', async () => {
+  const x = await removedSetup();
+  const gone = await x.remove();
+  const m = await x.merge(x.bus, x.travel);
+  await x.s.restoreMerge(m.undo);
+  await x.back(gone);
+  assert.deepEqual(await x.has(), ['Bus 0', 'Bus 8', 'Travel 8']);
+});
+
+test('put back first, then the merge undone: each code gets its own again', async () => {
+  const x = await removedSetup();
+  const gone = await x.remove();
+  const m = await x.merge(x.bus, x.travel);
+  await x.back(gone);
+  await x.s.restoreMerge(m.undo);
+  assert.deepEqual(await x.has(), ['Bus 0', 'Bus 8', 'Travel 8']);
+});
+
+test('a deleted code\'s passages stay out when the transcript comes back, also when it was merged into first', async () => {
+  const x = await removedSetup();
+  const gone = await x.remove();
+  await x.merge(x.bus, x.travel);
+  await x.s.deleteCode(x.travel.id, (await x.s.deleteCode(x.travel.id)).confirm);
+  assert.equal((await x.back(gone)).lostTags, 3);
+  assert.deepEqual(await x.has(), []);
+});
+
+test('deleting a project forgets the notes of its merges', async () => {
+  const x = await removedSetup();
+  await x.merge(x.bus, x.travel);
+  const key = 'merged:' + x.project.id + ':' + x.bus.id;
+  assert.deepEqual(await x.backend.getSetting(key), { id: key, into: x.travel.id, came: [] });
+  await x.s.deleteProject(x.project.id);
+  assert.ok(!(await x.backend.getSetting(key)));
+});
+
+// ---- words changed between a merge and its Undo ----
+// Bus is on "Santa Noeta" and Travel on "Santa", or the other way round. A correction makes both "SantaNoeta", and one coding is dropped.
+for (const how of ['Fix a word', 'a corrected line']) {
+  for (const longer of ['merged', 'kept']) {
+    for (const first of ['merged', 'kept']) {
+      test('Undo of a merge gives each code its own when ' + how + ' made two codings one (' + longer + ' code longer, ' + first + ' id first)', async () => {
+        const backend = memoryBackend(), s = createStore(backend), project = (await s.create('P')).project;
+        const rec = (await s.addFile(project.id, recording())).file;
+        const file = (await s.addTranscript(project.id, rec.id, Object.assign({ model: 'tiny', language: 'en' }, spoken()))).file;
+        const bus = (await s.createCode(project.id, 'Bus')).code, travel = (await s.createCode(project.id, 'Travel')).code;
+        const text = (await s.getFile(file.id)).text, start = text.indexOf('cat'), long = start + 'cat sat'.length, short = start + 3;
+        const coding = (id, codeId, end) => ({ id, projectId: project.id, fileId: file.id, codeId, start, end, text: text.slice(start, end), created: 'x' });
+        await backend.putCodings([coding(first === 'merged' ? 'a' : 'b', bus.id, longer === 'merged' ? long : short),
+          coding(first === 'merged' ? 'b' : 'a', travel.id, longer === 'kept' ? long : short)]);
+        const m = await s.mergeCodes(bus.id, travel.id, (await s.mergeCodes(bus.id, travel.id)).confirm);
+        if (how === 'Fix a word') assert.ok((await s.fixWords(project.id, [{ fileId: file.id, length: text.length, edits: [{ start, end: long, was: 'cat sat', now: 'catsat' }] }])).undo);
+        else {
+          const r = await s.editLine(file.id, 0, text, text.replace('cat sat', 'catsat'));
+          if (r.confirm) await s.editLine(file.id, 0, text, text.replace('cat sat', 'catsat'), r.passages);
+        }
+        assert.equal((await s.listCodings(project.id)).length, 1, 'the correction made them one');
+        const u = await s.restoreMerge(m.undo);
+        const got = (await s.listCodings(project.id)).map(c => [c.codeId === bus.id ? 'Bus' : 'Travel', c.text]).sort();
+        assert.deepEqual(got, [['Bus', 'catsat'], ['Travel', 'catsat']], JSON.stringify(u));
+      });
+    }
+  }
+}
+
+test('Undo of a merge does not bring back a passage the person took the kept code from, also after a correction elsewhere', async () => {
+  const { s, project, file, mid, keep, merge, on } = await mergeSetup();
+  const r = await merge(mid.id, keep.id);
+  await s.removeCodings([(await s.listFileCodings(file.id)).find(c => c.codeId === keep.id && c.start === 19).id]);
+  const text = (await s.getFile(file.id)).text, start = text.indexOf('zeta');
+  assert.ok((await s.fixWords(project.id, [{ fileId: file.id, length: text.length, edits: [{ start, end: start + 4, was: 'zeta', now: 'zetta' }] }])).undo);
+  await s.restoreMerge(r.undo);
+  assert.deepEqual(await on(mid.id), [0]);
+});
+
+// ---- Undo of a merge puts a passage back only where that is certain ----
+async function corrected(line, cods, next) {
+  const backend = memoryBackend(), s = createStore(backend), project = (await s.create('P')).project;
+  const rec = (await s.addFile(project.id, recording())).file;
+  const marks = [];
+  Array.from(line.matchAll(/\S+/g)).forEach((m, i) => marks.push(m.index, m.index + m[0].length, i * 500, i * 500 + 400));
+  const file = (await s.addTranscript(project.id, rec.id, { model: 'tiny', language: 'en', text: line, marks })).file;
+  const bus = (await s.createCode(project.id, 'Bus')).code, travel = (await s.createCode(project.id, 'Travel')).code;
+  await backend.putCodings(cods.map(([id, who, words]) => ({ id, projectId: project.id, fileId: file.id, codeId: (who === 'Bus' ? bus : travel).id,
+    start: line.indexOf(words), end: line.indexOf(words) + words.length, text: words, created: 'x' })));
+  const m = await s.mergeCodes(bus.id, travel.id, (await s.mergeCodes(bus.id, travel.id)).confirm);
+  const has = async () => (await s.listCodings(project.id)).map(c => (c.codeId === bus.id ? 'Bus: ' : 'Travel: ') + c.text).sort();
+  const editLine = async () => {
+    let now = (await s.getFile(file.id)).text, r = await s.editLine(file.id, 0, now, next);
+    if (r.confirm) r = await s.editLine(file.id, 0, now, next, r.passages);
+    assert.ok(!r.error, r.error);
+  };
+  const remove = async words => s.removeCodings([(await s.listCodings(project.id)).find(c => c.codeId === travel.id && c.text === words).id]);
+  return { s, project, file, m, has, editLine, remove, undo: () => s.restoreMerge(m.undo) };
+}
+
+for (const ids of [['a', 'b', 'c'], ['c', 'b', 'a']]) {
+  test('a line that loses a repeated word: each code gets the words that were on the same place (ids ' + ids.join('') + ')', async () => {
+    const x = await corrected('I was very very tired that day', [[ids[0], 'Travel', 'I was very'], [ids[1], 'Travel', 'very very tired'], [ids[2], 'Bus', 'very very tired']], 'I was very tired that day');
+    await x.editLine();
+    const u = await x.undo();
+    assert.deepEqual(await x.has(), ['Bus: very tired', 'Travel: I was very', 'Travel: very tired']);
+    assert.deepEqual([u.left, u.lost], [[], []]);
+  });
+}
+
+for (const [first, second] of [['a', 'b'], ['b', 'a']]) {
+  test('two passages side by side that a word fix made one: each code gets one (Bus id ' + first + ')', async () => {
+    const x = await corrected('We love Santa Noeta now.', [[first, 'Bus', 'Noeta'], [second, 'Travel', 'Santa']]);
+    const text = 'We love Santa Noeta now.';
+    await x.s.fixWords(x.project.id, [{ fileId: x.file.id, length: text.length, edits: [{ start: 8, end: 19, was: 'Santa Noeta', now: 'SantaNoeta' }] }]);
+    assert.equal((await x.has()).length, 1);
+    const u = await x.undo();
+    assert.deepEqual(await x.has(), ['Bus: SantaNoeta', 'Travel: SantaNoeta']);
+    assert.deepEqual([u.left, u.lost], [[], []]);
+  });
+
+  test('when it cannot be told, the kept code keeps what it has and the passage is named (Bus id ' + first + ')', async () => {
+    const x = await corrected('We love Santa Noeta now.', [[first, 'Bus', 'Noeta'], [second, 'Travel', 'Santa']], 'We love SN now.');
+    await x.editLine();
+    assert.equal((await x.has()).length, 1);
+    const u = await x.undo();
+    const got = await x.has();
+    assert.deepEqual(got, ['Travel: SN']);
+    assert.deepEqual(u.left, ['Noeta']);
+    if (first === 'b') assert.deepEqual(u.lost, []); else assert.deepEqual(u.lost, ['Santa']);
+  });
+
+  test('a passage the person removed does not come back after a correction (Bus id ' + first + ')', async () => {
+    const x = await corrected('We love Santa Noeta now.', [[first, 'Bus', 'We love Santa Noeta'], [second, 'Travel', 'Santa']], 'We love SantaNoeta now.');
+    await x.remove('Santa');
+    await x.editLine();
+    await x.undo();
+    assert.deepEqual(await x.has(), ['Bus: We love SantaNoeta']);
+  });
+}
+
+test('both Undos of two merges give a returned transcript back to the first code, also where the last kept code was on the place', async () => {
+  const x = await removedSetup();
+  const onFar = (await x.s.listCodings(x.project.id)).find(c => c.codeId === x.travel.id);
+  await x.backend.putCodings([Object.assign({}, onFar, { id: 'far-own', codeId: x.far.id })]);
+  await x.s.removeCodings([onFar.id]);
+  const gone = await x.remove();
+  const one = await x.merge(x.bus, x.travel), two = await x.merge(x.travel, x.far);
+  await x.back(gone);
+  await x.s.restoreMerge(two.undo);
+  await x.s.restoreMerge(one.undo);
+  assert.deepEqual(await x.has(), ['Bus 0', 'Bus 8', 'Far 8']);
+});
+
+test('a word fix that joins a neighbor of the kept code is not taken for the same passage', async () => {
+  const x = await corrected('bus bus sat', [['a', 'Bus', 'bus sat'], ['b', 'Travel', 'bus bus'], ['c', 'Travel', 'sat']]);
+  await x.s.fixWords(x.project.id, [{ fileId: x.file.id, length: 11, edits: [{ start: 4, end: 11, was: 'bus sat', now: 'bussat' }] }]);
+  const u = await x.undo();
+  assert.deepEqual(await x.has(), ['Travel: bus bussat', 'Travel: bussat'], 'the kept code keeps what it has');
+  assert.deepEqual([u.left, u.lost], [['bus sat'], ['sat']]);
 });

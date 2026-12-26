@@ -6,20 +6,21 @@
   // d: { store(), busy(), go(hash), project() }
   function create(d) {
     function $(id) { return document.getElementById(id); }
-    var $bar = $('bar'), $msg = $('page-msg'), $foot = $('foot'), $quick = $('quick'), $menu = $('menu-btn'), html = document.documentElement;
-    var MENU = { files: 'home', memo: 'home', export: 'export', reader: 'code', codes: 'code', words: 'code', ask: 'explore', themes: 'explore', ailog: 'explore', ai: 'home' };
-    var NAV = { files: 'nav-files', reader: 'nav-files', words: 'nav-files', memo: 'nav-memo', export: 'nav-export', codes: 'nav-codes', ask: 'ai-project-ask', themes: 'ai-project-themes', ailog: 'ai-project-log', ai: 'ai-project-open' };
+    var $bar = $('bar'), $msg = $('page-msg'), $back = $('backbar'), $foot = $('foot'), $quick = $('quick'), $menu = $('menu-btn'), html = document.documentElement;
+    var MENU = { files: 'home', memo: 'home', export: 'export', reader: 'code', codes: 'code', words: 'code', search: 'explore', ask: 'explore', themes: 'explore', ailog: 'explore', ai: 'home' };
+    var NAV = { files: 'nav-files', reader: 'nav-files', words: 'nav-files', search: 'nav-search', memo: 'nav-memo', export: 'nav-export', codes: 'nav-codes', ask: 'ai-project-ask', themes: 'ai-project-themes', ailog: 'ai-project-log', ai: 'ai-project-open' };
     var next = null, asked = 0, on = null;   // on: the project in the panel. next: what a tool leads to, for when its screen is there
 
     // How much of the window the bars take, so that nothing that scrolls into view ends up behind them.
     function measure() {
       function high(e) { return e.getClientRects().length && getComputedStyle(e).position === 'sticky' ? e.offsetHeight : 0; }
       html.style.setProperty('--tools', high($bar) + 'px');
-      html.style.setProperty('--bar', high($bar) + high($msg) + 'px');
+      html.style.setProperty('--back', high($back) + 'px');
+      html.style.setProperty('--bar', high($bar) + high($msg) + high($back) + 'px');
       html.style.setProperty('--foot', high($foot) + 'px');
       html.style.setProperty('--quick', high($quick) + 'px');
     }
-    if (root.ResizeObserver) { var watch = new ResizeObserver(measure); watch.observe($bar); watch.observe($msg); watch.observe($foot); watch.observe($quick); }
+    if (root.ResizeObserver) { var watch = new ResizeObserver(measure); watch.observe($bar); watch.observe($msg); watch.observe($back); watch.observe($foot); watch.observe($quick); }
     root.addEventListener('resize', measure);
     // In a narrow window the help and settings come after the start screen, so that the start screen itself is what people see first.
     var narrow = root.matchMedia('(max-width: 59.99rem)');
@@ -62,7 +63,7 @@
     }
     [['t-files', '', 'file-in', true], ['t-text', '', 'file-in', true], ['t-media', '', 'media-in', true], ['t-codes', 'codes=1'], ['t-book', 'codes=1'], ['t-memo', 'view=memo'],
      ['t-save', 'view=export', 'save-project-h'], ['t-project', 'view=export', 'save-project-h'], ['t-word', 'view=export', 'export-open-h'], ['t-data', 'view=export', 'export-data-h'], ['t-web', 'view=export', 'export-web-h'],
-     ['t-fix', 'words=1'], ['t-ask', 'ask=new'], ['t-themes', 'themes=1'], ['t-log', 'ai=log']].forEach(function (t) {
+     ['t-fix', 'words=1'], ['t-search', 'search=1'], ['t-ask', 'ask=new'], ['t-themes', 'themes=1'], ['t-log', 'ai=log']].forEach(function (t) {
       $(t[0]).addEventListener('click', function () {
         if (d.busy() || !d.project()) return;
         if (t[2] && $(t[2]).getClientRects().length) { openMenu(false); reach(t[2], t[3]); return; }

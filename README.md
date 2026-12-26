@@ -6,7 +6,7 @@ Use it at [marginqda.com](https://marginqda.com). It is free.
 
 ## The screens
 
-The start screen has a new project, a project file, the practice project and your projects. Inside a project, the blue panel on the left leads to **Files**, **Codes**, **Project memo**, **Ask your data**, **Find themes**, **AI log**, **AI settings** and **Save and export**. The menus on top have the same places as tools. In a narrow window, both are behind **Menu**. Codes can be opened without a transcript. Under a transcript, **Code to** gives the picked words a code by name.
+The start screen has a new project, a project file, the practice project and your projects. Inside a project, the blue panel on the left leads to **Files**, **Codes**, **Project memo**, **Search**, **Ask your data**, **Find themes**, **AI log**, **AI settings** and **Save and export**. The menus on top have the same places as tools. In a narrow window, both are behind **Menu**. Codes can be opened without a transcript. Under a transcript, **Code to** gives the picked words a code by name.
 
 `shell.js` runs this frame. The screens themselves are in `app.js`, `reader.js` and the `-ui.js` files.
 
@@ -30,6 +30,10 @@ The words are written out on your computer, by the graphics chip if it can, or m
 In the transcript, choose the time beside a line to hear it. **Click a word to hear it** is off until you select it. To correct a line, click in it and choose **Edit this line**, or press E on its time. Codes and memos stay on their words. If none of the coded words would stay as they were, marginQDA shows what the code will cover and asks before saving; it refuses a correction that would leave a code nothing to cover. **Undo** is available until you leave the transcript.
 
 To delete a downloaded model, go to **Speech models** on the home screen. Each downloaded file is checked against its known fingerprint when it is downloaded. It is not checked again each time it is used (for Small that would add about 3 seconds to every start).
+
+## Searching the transcripts
+
+Under **Explore**, choose **Search**. Type a word or a phrase. marginQDA looks in all the transcripts of the project, with or without capital letters, and finds parts of words too. Choose a match to open the transcript there, and **Back to your search** to return.
 
 ## Fixing a word everywhere
 

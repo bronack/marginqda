@@ -350,8 +350,15 @@
     changed: function (fileId) { if (tabs && !temporary) tabs.postMessage({ changed: fileId }); },
     moved: function (fileId, was, edits, memos) { reader.wordsFixed(fileId, was, edits, memos); }
   });
+  var searcher = window.MarginSearchUI.create({
+    el: el, busy: function () { return busy; }, store: function () { return store; }, go: go, fieldError: fieldError, isMedia: M.isMedia,
+    openPassage: function (projectId, passage) {
+      place = Object.assign({ from: 'your search' }, passage); answer = { search: true, projectId: projectId, fileId: passage.fileId };
+      go('#project=' + encodeURIComponent(projectId) + '&file=' + encodeURIComponent(passage.fileId));
+    }
+  });
   document.getElementById('fix-open').addEventListener('click', function () { if (!busy && current) go('#project=' + encodeURIComponent(current.id) + '&words=1'); });
-  document.getElementById('back-ask').addEventListener('click', function () { if (!busy && answer) go('#project=' + encodeURIComponent(answer.projectId) + (answer.themes ? '&themes=1' : '&ask=' + encodeURIComponent(answer.ask))); });
+  document.getElementById('back-ask').addEventListener('click', function () { if (!busy && answer) go('#project=' + encodeURIComponent(answer.projectId) + (answer.search ? '&search=1' : answer.themes ? '&themes=1' : '&ask=' + encodeURIComponent(answer.ask))); });
 
   var shell = window.MarginShell.create({ store: function () { return store; }, busy: function () { return busy; }, go: go, project: function () { return current; } });
 
@@ -508,7 +515,7 @@
       if (input.type === 'checkbox' || input.type === 'radio') input.checked = input.defaultChecked;
       else input.value = '';
     });
-    ['save-light-names', 'save-gone', 'tag-quote', 'tag-list', 'passage-list', 'code-passages-h', 'code-passages-list', 'code-passages-summary', 'code-list', 'code-edit-h', 'ce-parent', 'ce-memo', 'tip'].forEach(function (id) {
+    ['save-light-names', 'save-gone', 'tag-quote', 'tag-list', 'passage-list', 'code-passages-h', 'code-passages-list', 'code-passages-summary', 'code-list', 'code-edit-h', 'ce-parent', 'ce-merge-into', 'ce-merge-h', 'ce-merge-text', 'ce-memo', 'tip'].forEach(function (id) {
       document.getElementById(id).textContent = '';
     });
   }
@@ -519,7 +526,7 @@
     transcriber.clear(transcriber.running() ? 'All marginQDA data was removed, so writing out the recording stopped. Nothing was added.' : '');
     Object.keys(drafts).forEach(dropDraft);
     ai.clear();
-    asker.leave(); themer.leave(); fixer.leave(); fixer.forget();
+    asker.leave(); themer.leave(); fixer.leave(); fixer.forget(); searcher.leave(); searcher.forget();
     clearWorkScreens();
     editing = null;
     confirmingProjectId = null;
@@ -545,7 +552,7 @@
   async function forgetProject(gone, elsewhere) {
     dropDraft('project:' + gone.id);
     ai.stopFor(gone.id);
-    fixer.forget(gone.id);
+    fixer.forget(gone.id); searcher.forget(gone.id);
     gone.fileIds.forEach(function (id) { dropDraftsStarting('passage:' + id + ':'); dropDraftsStarting('line:' + id + ':'); });
     var stopped = 'The project was deleted, so writing out the recording stopped. Nothing was added.';
     if (elsewhere) transcriber.removedElsewhere(gone.fileIds, stopped, gone.id);
@@ -1319,7 +1326,7 @@
       clearUndo();
       await renderFiles('read-' + r.file.id);
       var lostNote = r.lostTags ? ' ' + (r.lostTags === 1 ? '1 coded passage' : r.lostTags + ' coded passages') + ' could not come back, because ' +
-        (r.lostTags === 1 ? 'its code was' : 'their codes were') + ' removed in another window.' : '';
+        (r.lostTags === 1 ? 'its code was' : 'their codes were') + ' deleted.' : '';
       sayAt(lostNote || r.renamed ? $filesMsg : $status, 'Put "' + rec.name + '" back.' + lostNote +
         (r.renamed ? ' Another ' + (M.isMedia(rec) ? 'recording' : 'transcript') + ' had taken that name, so it is now "' + r.file.name + '".' : '') +
         (temporary ? ' It is still held on this page only and will be lost when you close it.' : ''), (temporary || lostNote) ? 'warn' : 'ok');
@@ -1358,7 +1365,7 @@
 
   function parseHash() {
     var p = new URLSearchParams(location.hash.replace(/^#/, ''));
-    return { project: p.get('project'), file: p.get('file'), coding: p.get('coding'), ai: p.get('ai'), ask: p.get('ask'), themes: p.get('themes'), words: p.get('words'), codes: p.get('codes'), view: p.get('view') };
+    return { project: p.get('project'), file: p.get('file'), coding: p.get('coding'), ai: p.get('ai'), ask: p.get('ask'), themes: p.get('themes'), words: p.get('words'), search: p.get('search'), codes: p.get('codes'), view: p.get('view') };
   }
 
   // view: which part of the project screen, or 'codes' for the codebook without a transcript.
@@ -1371,6 +1378,7 @@
     document.getElementById('ask').hidden = which !== 'ask';
     document.getElementById('themes').hidden = which !== 'themes';
     document.getElementById('words').hidden = which !== 'words';
+    document.getElementById('search').hidden = which !== 'search';
     document.body.className = which + (view === 'codes' ? ' codes' : '');
     if (which === 'project') $project.setAttribute('data-view', view);
     shell.show(view || which, which === 'home' || (which === 'ai' && !parseHash().project) ? null : current);
@@ -1387,6 +1395,7 @@
   function leaveNote(fromReader) {
     var parts = [], stopped = asker.leave() || themer.leave();
     fixer.leave();
+    searcher.leave();
     if (stopped) parts.push(stopped);
     if (fromReader) parts.push(fromReader);
     if (!$project.hidden && current && hasDraft('project:' + current.id)) parts.push('Your memo on this project is not saved yet. It is kept for now.');
@@ -1445,7 +1454,7 @@
     applySize();
     if (answer && answer.fileId !== file.id) answer = null;
     document.getElementById('back-ask').hidden = !answer;
-    document.getElementById('back-ask').textContent = answer && answer.themes ? 'Back to the themes' : 'Back to your answer';
+    document.getElementById('back-ask').textContent = answer && answer.search ? 'Back to your search' : answer && answer.themes ? 'Back to the themes' : 'Back to your answer';
     if (jump) jump.failed = function () { $readerH.focus(); };   // the passage is gone: start at the top, the message says why
     if (!(await reader.open(project, file, function () { return token !== routeToken; }, jump))) return;   // the address changed while waiting
     if (media && !file.missing) transcriber.showRecording(project, file);
@@ -1533,6 +1542,22 @@
     arrive(document.getElementById('fw-h'), 'Fix a word opened.', moved, note);
   }
 
+  async function showSearch(project, moved) {
+    var token = routeToken, back = !!(answer && answer.search);
+    answer = null;
+    transcriber.hide();
+    ai.hide();
+    var note = leaveNote(reader.leave());
+    if (!current || current.id !== project.id) clearMemoUndo();
+    current = project;
+    show('search');
+    document.title = 'Search – marginQDA';   // never what was typed
+    var there = await searcher.show(project, back);
+    if (!there || token !== routeToken) return;
+    if (there === 'placed') { if (note) sayAt($pageMsg, note); return; }
+    arrive(document.getElementById('sr-h'), 'Search opened.', moved, note);
+  }
+
   async function route(moved) {
     var token = ++routeToken, r = parseHash(), to = place;
     place = null;   // for this one address only
@@ -1555,6 +1580,7 @@
     if (r.ask) return showAsk(project, r.ask, moved);
     if (r.themes) return showThemes(project, moved);
     if (r.words) return showWords(project, moved);
+    if (r.search) return showSearch(project, moved);
     if (r.codes) return showCodes(project, moved);
     if (r.file) {
       var file = await store.getFile(r.file);

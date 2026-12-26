@@ -5,7 +5,7 @@
   "license": "AGPL-3.0-only",
   "description": "marginQDA: qualitative data analysis that runs in your browser. No runtime dependencies.",
   "scripts": {
-    "test:unit": "node --test test/store.test.js test/transcript.test.js test/import.test.js test/coding.test.js test/codebook.test.js test/project-file.test.js test/web-export.test.js test/open-export.test.js test/docx-export.test.js test/media.test.js test/speech.test.js test/models.test.js test/transcribe.test.js test/ai.test.js test/ai-client.test.js test/suggest.test.js test/ask.test.js test/themes.test.js test/words.test.js test/share.test.js test/start.test.js",
+    "test:unit": "node --test test/store.test.js test/transcript.test.js test/import.test.js test/coding.test.js test/codebook.test.js test/project-file.test.js test/web-export.test.js test/open-export.test.js test/docx-export.test.js test/media.test.js test/speech.test.js test/models.test.js test/transcribe.test.js test/ai.test.js test/ai-client.test.js test/suggest.test.js test/ask.test.js test/themes.test.js test/words.test.js test/search.test.js test/share.test.js test/start.test.js",
     "test:e2e": "node test/e2e.js",
     "test:real": "node test/real-speech.js"
   },

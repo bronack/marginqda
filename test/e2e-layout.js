@@ -34,7 +34,7 @@ module.exports = async function e2eLayout(browser, url, label, origin, external,
 
   // ----- every tool leads somewhere real, and the focus goes there -----
   const tools = { home: { 't-codes': 'reader-h', 't-memo': 'pmemo-h', 't-save': 'save-project-h' }, code: { 't-book': 'reader-h', 't-fix': 'fw-h' },
-    explore: { 't-ask': 'qa-h', 't-themes': 'th-h', 't-log': 'ailog-h' }, export: { 't-project': 'save-project-h', 't-word': 'export-open-h', 't-data': 'export-data-h', 't-web': 'export-web-h' } };
+    explore: { 't-search': 'sr-h', 't-ask': 'qa-h', 't-themes': 'th-h', 't-log': 'ailog-h' }, export: { 't-project': 'save-project-h', 't-word': 'export-open-h', 't-data': 'export-data-h', 't-web': 'export-web-h' } };
   const all = await page.locator('.tool').evaluateAll(l => l.map(e => e.id));
   assert.deepEqual(all.sort(), Object.values(tools).flatMap(Object.keys).concat('t-files', 't-text', 't-media').sort(), 'no tool is left out of this test');
   for (const menu in tools) for (const id in tools[menu]) {
@@ -61,7 +61,7 @@ module.exports = async function e2eLayout(browser, url, label, origin, external,
   assert.equal(opened, 0, 'no window for choosing a file opens unasked');
 
   // ----- the project panel -----
-  for (const [id, head] of [['nav-codes', 'reader-h'], ['nav-memo', 'pmemo-h'], ['ai-project-ask', 'qa-h'], ['ai-project-themes', 'th-h'], ['ai-project-log', 'ailog-h'], ['ai-project-open', 'ai-h'], ['nav-export', 'export-h'], ['nav-files', 'project-h']]) {
+  for (const [id, head] of [['nav-codes', 'reader-h'], ['nav-memo', 'pmemo-h'], ['nav-search', 'sr-h'], ['ai-project-ask', 'qa-h'], ['ai-project-themes', 'th-h'], ['ai-project-log', 'ailog-h'], ['ai-project-open', 'ai-h'], ['nav-export', 'export-h'], ['nav-files', 'project-h']]) {
     await page.locator('#' + id).click();
     await at(head);
     assert.deepEqual(await current(), [id]);

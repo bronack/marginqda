@@ -15,11 +15,14 @@ const t13 = require('./e2e-suggest.js');
 const t14 = require('./e2e-ask.js');
 const t15 = require('./e2e-themes.js');
 const t11b = require('./e2e-words.js');
+const t27 = require('./e2e-search.js');
 const t10b = require('./e2e-light.js');
 const t17 = require('./e2e-keys.js');
 const t16b = require('./e2e-share.js');
 const t18 = require('./e2e-start.js');
 const t19 = require('./e2e-layout.js');
+const t25 = require('./e2e-delete.js');
+const t26 = require('./e2e-merge.js');
 const fx = (n) => path.join(root, 'test', 'fixtures', n);
 const UTF8_WORDS = 57;  // words in interview-utf8.txt, counted with wc -w
 const WORD_WORDS = 20;  // words in interview-word.txt, counted with wc -w
@@ -2639,8 +2642,11 @@ async function run(url, label, origin) {
   await t14(browser, url, label, origin, external, isLocal);
   await t15(browser, url, label, origin, external, isLocal);
   await t11b(browser, url, label, origin, external, isLocal);
+  await t27(browser, url, label, origin, external, isLocal);
   await t10b(browser, url, label, origin, external, isLocal);
   await t17(browser, url, label, origin, external, isLocal);
+  await t25(browser, url, label, origin, external, isLocal);
+  await t26(browser, url, label, origin, external, isLocal);
   await t16b(browser, url, label, origin, external, isLocal);
   await t18.e2eStart(browser, url, label);
   await t19(browser, url, label, origin, external, isLocal);

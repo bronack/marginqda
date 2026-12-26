@@ -25,6 +25,15 @@
     return m;
   }
 
+  // What putFileWithCodings writes if the caller does not say: the codings whose code is still there.
+  function onlyAlive(list) {
+    return function (codes) {
+      var alive = new Set(codes.map(function (c) { return c.id; }));
+      return { codings: list.filter(function (c) { return alive.has(c.codeId); }), notes: [] };
+    };
+  }
+  // A merge leaves a note of which code went into which, for codings that come back later with a removed transcript.
+  function mergeKey(projectId, codeId) { return 'merged:' + projectId + ':' + (codeId || ''); }
   function utf8Length(text) { return new Blob([text]).size; }
   function sameList(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   function byId(a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; }
@@ -132,6 +141,9 @@
   //          files:    getFiles(projectId), getFile(id), putFile(file), deleteFile(id)   (putFile checks the project in its write)
   //          codes:    getCodes(projectId), putCodeIfNameFree(code)   (checks the project and name in the same transaction)
   //          codings:  getCodings(projectId), getFileCodings(fileId), getCoding(id), putCodings(list), deleteCodings(ids)
+  //          delete or merge a code: removeCodeCascade(codeId, fn, otherId), restoreCodeCascade(projectId, codeId, fileIds, fn)
+  //                    (each one transaction; with otherId, fn also gets the codings of that code). Both can write the note of a merge,
+  //                    a settings record: { id: mergeKey, into: codeId, came: [] }. It holds ids only.
   //          any:      mutate(kind, id, fn)   kind is 'project', 'code' or 'coding'. Reads the record (for a code, all codes of its
   //                    project too), calls fn(record, codes), and writes fn's { record } if it gives one, all in one transaction.
   //                    Resolves to { missing: true } or fn's answer.
@@ -139,7 +151,8 @@
   //          transcripts: addTranscript(recordingId, projectId, make), mutateTranscript(fileId, fn)   (each one transaction)
   //          AI log:   getAiLog(projectId), countAiLog(projectId), addAiLog(projectId, ids of transcripts, make(project, the transcripts found)), mutateAiLog(id, fn)
   //          settings: getSetting(id), putSetting(record), deleteSetting(id), mutateSetting(id, fn)   (for this browser, not for one project)
-  //          both:     putFileWithCodings(file, codings, memos)   (each is one all-or-nothing change; the write checks the codes)
+  //          both:     putFileWithCodings(file, codings, memos, fn)   (each is one all-or-nothing change; fn(codes, notes of merges)
+  //                    says, in that same transaction, which codings to put and which notes to write; without fn, those whose code is there)
   function createStore(backend, now) {
     now = now || function () { return new Date().toISOString(); };
 
@@ -210,16 +223,51 @@
       var file = Object.assign({}, record, { name: name });
       var lost = 0, put;
       if ((codings && codings.length) || (memos && memos.length)) {
-        // The transcript and its codings come back together. A coding whose code was taken back in another
-        // window since is left out (the write checks the codes in the same transaction), and counted.
-        put = await backend.putFileWithCodings(file, codings || [], memos || []);
+        // The transcript and its codings come back together. A coding whose code was merged since goes to the code that was kept.
+        // One whose code was deleted is left out (the write checks the codes in the same transaction), and counted.
+        put = await backend.putFileWithCodings(file, codings || [], memos || [], function (codes, notes) {
+          return rehome(record.projectId, codings || [], codes, notes);
+        });
         if (put.missing === 'project') return { error: 'That project was deleted in another window, so nothing was added.' };
-        lost = (codings || []).length - put.written.length;
+        lost = put.lost;
       } else {
         put = await backend.putFile(file);
         if (put && put.missing === 'project') return { error: 'That project was deleted in another window, so nothing was added.' };
       }
       return { file: meta(file), renamed: name !== record.name, originalName: record.name, lostTags: lost };
+    }
+
+    // Where the codings of a returning transcript go. Those whose code is still there come back as they were. Those whose code was
+    // merged go to the code that was kept, one for each place. Each merge they passed through notes, for Undo of that merge, the coding
+    // that stands there now (id), the ones that came through this merge (from), and the others that it also stands for (stays).
+    function rehome(projectId, list, codes, notes) {
+      var alive = new Set(codes.map(function (c) { return c.id; }));
+      var byKey = new Map(notes.map(function (n) { return [n.id, Object.assign({}, n, { came: n.came.slice() })]; }));
+      var put = [], groups = new Map(), lost = 0;
+      function at(c, codeId) { return JSON.stringify([codeId, c.start, c.end]); }
+      list.forEach(function (c) {
+        if (!alive.has(c.codeId)) return;
+        put.push(c);
+        groups.set(at(c, c.codeId), { id: c.id, members: [{ id: c.id, path: [] }] });
+      });
+      list.forEach(function (c) {
+        if (alive.has(c.codeId)) return;
+        var id = c.codeId, path = [], note;
+        while (!alive.has(id) && (note = byKey.get(mergeKey(projectId, id))) && path.indexOf(note) === -1) { path.push(note); id = note.into; }
+        if (!alive.has(id)) { lost++; return; }
+        var group = groups.get(at(c, id));
+        if (!group) { groups.set(at(c, id), group = { id: c.id, members: [] }); put.push(Object.assign({}, c, { codeId: id })); }
+        group.members.push({ id: c.id, path: path });
+      });
+      var changed = new Set();
+      groups.forEach(function (group) {
+        new Set([].concat.apply([], group.members.map(function (x) { return x.path; }))).forEach(function (note) {
+          var here = function (x) { return x.path.indexOf(note) !== -1; }, idOf = function (x) { return x.id; };
+          note.came.push({ id: group.id, from: group.members.filter(here).map(idOf), stays: group.members.filter(function (x) { return !here(x); }).map(idOf) });
+          changed.add(note);
+        });
+      });
+      return { codings: put, notes: Array.from(changed), lost: lost };
     }
 
     async function doAddFile(projectId, p) {
@@ -308,7 +356,7 @@
     function mergeCodings(list) {
       var seen = new Set();
       return list.filter(function (c) {
-        var k = JSON.stringify([c.codeId, c.start, c.end]);
+        var k = JSON.stringify([c.fileId, c.codeId, c.start, c.end]);
         if (seen.has(k)) return false;
         seen.add(k);
         return true;
@@ -462,6 +510,15 @@
     function createCode(projectId, name) { return serial(function () { return doCreateCode(projectId, name); }); }
     function addCodings(projectId, fileId, codeIds, range) { return serial(function () { return doAddCodings(projectId, fileId, codeIds, range); }); }
     function removeCode(codeId) { return serial(function () { return doRemoveCode(codeId); }); }
+    // Deletes a code that is in use (T25). okayed: what the person was shown and agreed to. If that is not how things are now, nothing is
+    // written and it resolves to { confirm: { name, passages, stretches, under, details } }. Otherwise { undo, passages, stretches }.
+    function deleteCode(codeId, okayed) { return serial(function () { return doDeleteCode(codeId, okayed); }); }
+    // undo: what deleteCode gave. Puts back what still can be, and says what could not be.
+    function restoreCode(undo) { return serial(function () { return doRestoreCode(undo); }); }
+    // Merges one code into another (T26). okayed and confirm work as for deleteCode. Otherwise { undo, passages, stretches }.
+    function mergeCodes(fromId, intoId, okayed) { return serial(function () { return doMergeCodes(fromId, intoId, okayed); }); }
+    // undo: what mergeCodes gave. Never takes back work done since; says what stayed.
+    function restoreMerge(undo) { return serial(function () { return doRestoreMerge(undo); }); }
     function removeCodings(ids) { return serial(function () { return doRemoveCodings(ids); }); }
     function restoreCodings(records) { return serial(function () { return doRestoreCodings(records); }); }
     // fields: any of { name, description, example, memo, parentId }. Every check runs inside the write.
@@ -587,6 +644,294 @@
       if (r === 'detailed') return { error: 'This code has details or other codes under it now, so it cannot be taken back.' };
       if (r === 'missing') return { error: 'That code could not be found. It may already be removed.' };
       return { removed: true };
+    }
+
+    var NO_CODE = 'That code could not be found. It may already be deleted.';
+    function placeOf(c) { return JSON.stringify([c.fileId, c.start, c.end]); }
+    function filled(code) { return ['description', 'example', 'memo'].filter(function (k) { return !!code[k]; }); }
+    // How many passages and stretches of time these codings are on, and the words of their transcripts as they are now.
+    function placesOf(codings, files) {
+      var byFile = new Map(files.map(function (f) { return [f.id, f]; }));
+      var passages = new Set(), stretches = new Set(), texts = {};
+      codings.forEach(function (c) {
+        var f = byFile.get(c.fileId), media = !!f && M.isMedia(f);
+        (media ? stretches : passages).add(placeOf(c));
+        if (f && !media) texts[f.id] = f.text;
+      });
+      return { passages: passages.size, stretches: stretches.size, texts: texts };
+    }
+
+    async function doDeleteCode(codeId, okayed) {
+      var r = await backend.removeCodeCascade(codeId, function (code, codes, codings, files) {
+        var at = placesOf(codings, files);
+        var children = codes.filter(function (c) { return c.parentId === codeId; });
+        var shown = { name: code.name, passages: at.passages, stretches: at.stretches, under: children.length, details: filled(code) };
+        if (!sameList(shown, okayed)) return { out: { confirm: shown } };
+        // The codes under it move to its parent, if that is still there and no loop would come of it.
+        var to = code.parentId != null && codes.some(function (c) { return c.id === code.parentId && c.id !== codeId; }) ? code.parentId : null;
+        var moved = [];
+        var putCodes = children.map(function (c) {
+          var next = to !== null && B.wouldCycle(codes, c.id, to) ? null : to;
+          moved.push({ id: c.id, to: next });
+          return Object.assign({}, c, { parentId: next });
+        });
+        return { delCode: codeId, delCodings: codings.map(function (c) { return c.id; }), putCodes: putCodes,
+          out: { passages: at.passages, stretches: at.stretches, undo: { code: code, codings: codings, children: moved, texts: at.texts } } };
+      });
+      return r.missing ? { error: NO_CODE, codesChanged: true } : r.out;
+    }
+
+    var JOINED = ['description', 'example', 'memo'];
+    async function doMergeCodes(fromId, intoId, okayed) {
+      if (fromId === intoId) return { error: 'Please choose a different code to keep.' };
+      var r = await backend.removeCodeCascade(fromId, function (from, codes, codings, files, kept) {
+        var into = codes.find(function (c) { return c.id === intoId; });
+        if (!into) return { out: { error: 'The code to keep could not be found. It may have been deleted.', codesChanged: true } };
+        var next = Object.assign({}, into), long = [];
+        JOINED.forEach(function (k) {
+          if (!from[k]) return;
+          var joined = into[k] ? into[k] + '\n' + from[k] : from[k];
+          if (joined.length > B.MAX[k]) long.push('Together, the ' + k + ' would be over ' + B.MAX[k].toLocaleString('en-US') + ' characters. Shorten the ' + k + ' of "' + from.name + '" or "' + into.name + '".');
+          next[k] = joined;
+        });
+        if (long.length) return { out: { error: 'Nothing was merged. ' + long.join(' ') } };
+        // The kept code may sit under the merged one: then it takes the merged code's old place.
+        var below = B.wouldCycle(codes, from.id, into.id);
+        if (below) {
+          var up = parentOf(from);
+          next.parentId = up !== null && codes.some(function (c) { return c.id === up && c.id !== from.id; }) && !B.wouldCycle(codes, into.id, up) ? up : null;
+        }
+        var children = codes.filter(function (c) { return c.parentId === from.id && c.id !== into.id; });
+        var taken = new Set(kept.map(placeOf)), putCodings = [], delCodings = [];
+        var both = placesOf(codings.filter(function (c) { return taken.has(placeOf(c)); }), files);
+        codings.forEach(function (c) {
+          if (taken.has(placeOf(c))) { delCodings.push(c.id); return; }
+          taken.add(placeOf(c));
+          putCodings.push(Object.assign({}, c, { codeId: into.id }));
+        });
+        var at = placesOf(codings, files);
+        var shown = { name: from.name, into: into.name, passages: at.passages, stretches: at.stretches,
+          both: { passages: both.passages, stretches: both.stretches }, under: children.length, details: filled(from), up: below };
+        if (!sameList(shown, okayed)) return { out: { confirm: shown } };
+        return { delCode: from.id, delCodings: delCodings, putCodings: putCodings,
+          putNote: { id: mergeKey(from.projectId, from.id), into: into.id, came: [] },
+          putCodes: [next].concat(children.map(function (c) { return Object.assign({}, c, { parentId: into.id }); })),
+          out: { passages: at.passages, stretches: at.stretches, undo: { code: from, into: into, after: next, codings: codings, texts: at.texts, own: kept,
+            moved: putCodings.map(function (c) { return c.id; }), children: children.map(function (c) { return { id: c.id, to: into.id }; }) } } };
+      }, intoId);
+      return r.missing ? { error: NO_CODE, codesChanged: true } : r.out;
+    }
+
+    function spareName(name, codes) {
+      for (var n = 2; ; n++) {
+        var tail = ' (' + n + ')', out = Array.from(name).slice(0, C.MAX_CODE_NAME - tail.length).join('').trim() + tail;
+        if (!codes.some(function (c) { return C.sameName(c.name, out); })) return out;
+      }
+    }
+
+    // Parts of the two Undos. The code as it can come back: under a new name if its own was taken, at the top if its parent is gone.
+    function codeBack(code, codes, out) {
+      var back = Object.assign({}, code);
+      if (codes.some(function (c) { return C.sameName(c.name, back.name); })) { back.name = spareName(back.name, codes); out.renamed = true; }
+      if (back.parentId != null && !codes.some(function (c) { return c.id === back.parentId; })) { back.parentId = null; out.topLevel = true; }
+      return back;
+    }
+    // Only a code that is still where it was put goes back under. One that was moved since stays where the person put it.
+    function childrenBack(all, children, backId, out) {
+      var put = [];
+      children.forEach(function (x) {
+        var c = all.find(function (k) { return k.id === x.id; });
+        if (!c || parentOf(c) !== x.to || B.wouldCycle(all, c.id, backId)) { out.unmoved++; return; }
+        var next = Object.assign({}, c, { parentId: backId });
+        all[all.indexOf(c)] = next;
+        put.push(next);
+      });
+      return put;
+    }
+    // Says where each coding that is gone can be put back (T25's placing): where its passage certainly is now, with the words there.
+    // Otherwise null, and out says which: gone (no transcript or recording), or left (the words of a passage that cannot be placed).
+    function placing(u, byFile, out) {
+      var places = new Map(), missed = new Set(), taken = new Map();
+      // Where the passage of c is certainly now in transcript f, whose words were corrected. Null if that cannot be told.
+      function where(c, f) {
+        if (!places.has(f.id)) places.set(f.id, S.placer(u.texts[f.id], f.text));
+        return places.get(f.id)({ start: c.start, end: c.end });
+      }
+      function place(c) {
+        var f = byFile.get(c.fileId), was = u.texts[c.fileId], old = placeOf(c);
+        if (!f) {
+          if (!missed.has(old)) { missed.add(old); out.gone[was === undefined ? 'stretches' : 'passages']++; }
+          return null;
+        }
+        var put = c;
+        if (!M.isMedia(f) && f.text !== was) {   // words were corrected since
+          var at = where(c, f);
+          if (!at) {
+            if (!missed.has(old)) { missed.add(old); out.left.push(c.text); }
+            return null;
+          }
+          put = Object.assign({}, c, { start: at.start, end: at.end, text: f.text.slice(at.start, at.end) });
+        }
+        // Two passages of one transcript that are now one get one coding. Doubles that were there before stay.
+        var now = placeOf(put);
+        if (taken.has(now) && taken.get(now) !== old) return null;
+        taken.set(now, old);
+        return put;
+      }
+      place.where = where;
+      return place;
+    }
+
+    // noteId: the note of the merge being undone, read in the same transaction and then taken away.
+    function restoreWith(u, fn, noteId) {
+      var code = u.code, fileIds = Array.from(new Set(u.codings.map(function (c) { return c.fileId; })));
+      return backend.restoreCodeCascade(code.projectId, code.id, fileIds, function (codes, files, have, note) {
+        if (codes.some(function (c) { return c.id === code.id; })) return { out: { error: 'That code is already back, so nothing was changed.' } };
+        var out = { renamed: false, topLevel: false, unmoved: 0, gone: { passages: 0, stretches: 0 }, left: [] };
+        var byFile = new Map(files.filter(function (f) { return f.projectId === code.projectId; }).map(function (f) { return [f.id, f]; }));
+        var back = codeBack(code, codes, out);
+        out.code = back;
+        var o = fn(back, codes.concat([back]), byFile, new Map(have.map(function (c) { return [c.id, c]; })), out, note);
+        if (noteId) o.delNote = noteId;
+        return o;
+      }, noteId).then(function (r) { return r.missing ? { error: 'That project was deleted in another window, so nothing was put back.' } : r.out; });
+    }
+
+    function doRestoreCode(u) {
+      return restoreWith(u, function (back, all, byFile, have, out) {
+        var putCodes = [back].concat(childrenBack(all, u.children, back.id, out)), putCodings = [], place = placing(u, byFile, out);
+        u.codings.forEach(function (c) {
+          var put = place(c);
+          if (put && !have.has(put.id)) putCodings.push(put);
+        });
+        return { putCodes: putCodes, putCodings: putCodings, out: out };
+      });
+    }
+
+    function doRestoreMerge(u) {
+      return restoreWith(u, function (back, all, byFile, have, out, note) {
+        var putCodes = [back].concat(childrenBack(all, u.children, back.id, out)), putCodings = [], moved = new Set(u.moved), place = placing(u, byFile, out);
+        var changed = { passages: new Set(), stretches: new Set() };
+        out.edited = []; out.stayed = false; out.kept = null; out.lost = [];
+        var kept = all.find(function (c) { return c.id === u.into.id; });
+        if (kept) {
+          var was = Object.assign({}, kept);
+          JOINED.forEach(function (k) {
+            if ((u.after[k] || '') === (u.into[k] || '')) return;   // the merge did not change it
+            if ((kept[k] || '') !== u.after[k]) { out.edited.push(k); return; }   // edited since: newer work stays
+            if (k in u.into) was[k] = u.into[k]; else delete was[k];
+          });
+          var old = parentOf(u.into);
+          if (parentOf(u.after) !== old && parentOf(kept) !== old) {
+            if (parentOf(kept) === parentOf(u.after) && (old === null || all.some(function (c) { return c.id === old; })) && !B.wouldCycle(all, kept.id, old)) was.parentId = old;
+            else out.stayed = true;
+          }
+          if (!sameList(was, kept)) putCodes.push(was);
+          out.kept = kept.name;
+        }
+        var mine = u.codings.filter(function (c) { return moved.has(c.id); }), either = u.own.concat(mine);
+        // A coding of one code under the kept one, still on its transcript.
+        function present(c) { var cur = have.get(c.id); return cur && cur.codeId === u.into.id && byFile.has(c.fileId) ? cur : null; }
+        // The transcript of c, if its words were corrected since the merge.
+        function reworded(c) { var f = byFile.get(c.fileId); return f && !M.isMedia(f) && f.text !== u.texts[f.id] ? f : null; }
+        function sameRange(a, b) { return !!a && !!b && a.start === b.start && a.end === b.end; }
+        // Does any one word from start to end (as they were) still stand by itself somewhere?
+        function apart(f, start, end) {
+          if (end <= start) return false;
+          var word = /\S+/g, part = u.texts[f.id].slice(start, end), m;
+          while ((m = word.exec(part))) if (place.where({ fileId: f.id, start: start + m.index, end: start + m.index + m[0].length }, f)) return true;
+          return false;
+        }
+        // Did a and b overlap, or have no words between them?
+        function beside(f, a, b) { return !/\S/.test(u.texts[f.id].slice(Math.min(a.end, b.end), Math.max(a.start, b.start))) || Math.max(a.start, b.start) < Math.min(a.end, b.end); }
+        function copyAt(c, cur, codeId) { return Object.assign({}, c, { codeId: codeId, start: cur.start, end: cur.end, text: cur.text }); }
+        // c is gone and the words were corrected. The one of `others` it certainly became one with, as it is stored now, or null. Certain
+        // means: the two passages together are now exactly that coding, and no words of them outside c are left by themselves.
+        // stored: c was in storage during the correction. Of two that become one, the lower id is the one kept (see mergeCodings), so
+        // one with a higher id cannot have taken c in: the person removed c.
+        function joined(c, others, stored) {
+          var f = reworded(c), found = null;
+          if (!f) return null;
+          var q = place.where(c, f);
+          others.some(function (o) {
+            if (o.id === c.id || o.fileId !== c.fileId || (stored && o.id > c.id)) return false;
+            var cur = present(o), start = Math.min(o.start, c.start), end = Math.max(o.end, c.end);
+            if (!cur || !stillReads(f, cur) || (q && !sameRange(q, cur))) return false;
+            if (!sameRange(place.where({ fileId: f.id, start: start, end: end }, f), cur) || apart(f, start, c.start) || apart(f, c.end, end)) return false;
+            found = cur;
+            return true;
+          });
+          // Not certain either if another passage that overlapped or touched c is now somewhere else: c may have gone with that one.
+          return found && !either.some(function (o) {
+            var cur = o.id !== c.id && o.fileId === c.fileId && beside(f, o, c) && present(o);
+            return !!cur && !sameRange(cur, found);
+          }) ? found : null;
+        }
+                // Might the moved coding m now stand for one of the kept code's own too, without that being certain? Then it is not taken away.
+        function mayHold(m) {
+          var f = reworded(m), cur = present(m);
+          if (!f || !cur || sameRange(place.where(m, f), cur)) return false;
+          return u.own.some(function (o) {
+            if (o.fileId !== m.fileId || have.get(o.id) || m.id > o.id || place.where(o, f) || joined(o, either, true)) return false;
+            return !apart(f, Math.min(o.end, m.end), Math.max(o.start, m.start));   // nothing untouched lies between them
+          });
+        }
+        var held = new Set((kept ? mine : []).filter(mayHold).map(function (c) { return c.id; }));
+        u.codings.forEach(function (c) {
+          var cur = have.get(c.id), put = null;
+          if (!moved.has(c.id)) {   // left out as a double
+            if (cur) return;
+            // First the coding that was on exactly the same place: it has been carried along with the words.
+            var f = reworded(c), twin = null;
+            if (f) either.some(function (o) {
+              var x = o.id !== c.id && placeOf(o) === placeOf(c) && present(o);
+              if (x && stillReads(f, x)) twin = x;
+              return !!twin;
+            });
+            twin = twin || joined(c, either);
+            put = twin ? copyAt(c, twin, back.id) : place(c);
+          } else if (!byFile.has(c.fileId)) place(c);   // counts it as gone with its transcript
+          else if (present(c)) {
+            if (held.has(c.id)) out.left.push(c.text); else put = Object.assign({}, cur, { codeId: back.id });
+          } else if (!cur) {
+            var one = joined(c, u.own, true), g = reworded(c);
+            if (one) put = copyAt(c, one, back.id);
+            else if (!kept) put = place(c);   // the kept code was deleted: the record still has it
+            else {
+              var q = g && place.where(c, g);
+              // Named, unless it is certain the person removed it: its place is known and the kept code is not there.
+              if (g && (!q || either.some(function (o) { return o.id < c.id && sameRange(present(o), q); }))) out.left.push(c.text);
+              else changed[u.texts[c.fileId] === undefined ? 'stretches' : 'passages'].add(placeOf(c));
+            }
+          } else if (cur.codeId !== back.id) changed[u.texts[c.fileId] === undefined ? 'stretches' : 'passages'].add(placeOf(c));
+          if (put) putCodings.push(put);
+        });
+        // The kept code's own: put back if it certainly became one with a moved coding, and named if that cannot be told.
+        if (kept) u.own.forEach(function (o) {
+          var f = !have.get(o.id) && reworded(o);
+          if (!f) return;
+          var one = joined(o, mine, true);
+          if (one) { putCodings.push(copyAt(o, one, u.into.id)); return; }
+          if (joined(o, u.own, true)) return;   // two of its own are one: it has the words still
+          var q = place.where(o, f);
+          if (!q || mine.some(function (m) { return m.id < o.id && sameRange(present(m), q); })) out.lost.push(o.text);
+        });
+        // Codings that came back with a removed transcript and went to the kept code.
+        // If one stood for passages of both codes, each code gets one again.
+        var given = new Set();
+        function onKept(id) { var cur = have.get(id); return cur && cur.codeId === u.into.id ? cur : null; }
+        (note ? note.came : []).forEach(function (x) {
+          // One that came through this merge may be stored by itself by now (Undo of a later merge gave it its own), so look for that first.
+          var own = x.from.find(onKept), cur = onKept(own || x.id);
+          if (!cur || given.has(cur.id)) return;
+          given.add(cur.id);
+          if (own) putCodings.push(Object.assign({}, cur, { codeId: back.id }));
+          var other = own ? (own === x.id && x.stays[0]) : x.from[0];
+          if (other && !have.has(other)) putCodings.push(Object.assign({}, cur, { id: other, codeId: own ? u.into.id : back.id }));
+        });
+        out.changedSince = { passages: changed.passages.size, stretches: changed.stretches.size };
+        return { putCodes: putCodes, putCodings: putCodings, out: out };
+      }, mergeKey(u.code.projectId, u.code.id));
     }
 
     async function doRemoveCodings(ids) {
@@ -1013,7 +1358,7 @@
 
     return { list: list, create: create, rename: rename, getProject: getProject, exportProject: exportProject, importProject: importProject,
       deleteProject: deleteProject, removeAll: removeAll, listFiles: listFiles, getFile: getFile, addFile: addFile, removeFile: removeFile, restoreFile: restoreFile, putRecordingBack: putRecordingBack,
-      listCodes: listCodes, createCode: createCode, listCodings: listCodings, listFileCodings: listFileCodings,
+      listCodes: listCodes, createCode: createCode, deleteCode: deleteCode, restoreCode: restoreCode, mergeCodes: mergeCodes, restoreMerge: restoreMerge, listCodings: listCodings, listFileCodings: listFileCodings,
       codeCounts: codeCounts, addCodings: addCodings, removeCodings: removeCodings, restoreCodings: restoreCodings, removeCode: removeCode,
       updateCode: updateCode, setPassageMemo: setPassageMemo, listPassageMemos: listPassageMemos, setProjectMemo: setProjectMemo, addTranscript: addTranscript, editLine: editLine, undoEditLine: undoEditLine, fixWords: fixWords, undoFixWords: undoFixWords,
       getSetting: getSetting, putSetting: putSetting, deleteSetting: deleteSetting, changeSetting: changeSetting, allowAi: allowAi,
@@ -1058,6 +1403,7 @@
         [files, codes, codings, pmemos, aiLog].forEach(function (map) {
           Array.from(map.values()).forEach(function (r) { if (r.projectId === projectId) map.delete(r.id); });
         });
+        Array.from(settings.keys()).forEach(function (k) { if (k.indexOf(mergeKey(projectId)) === 0) settings.delete(k); });
         m.delete(projectId);
         return gone;
       },
@@ -1126,6 +1472,29 @@
         if (B.hasDetails(code) || Array.from(codes.values()).some(function (c) { return c.parentId === codeId; })) return 'detailed';
         codes.delete(codeId);
         return 'gone';
+      },
+      removeCodeCascade: async function (codeId, fn, otherId) {
+        var code = codes.get(codeId);
+        if (!code) return { missing: true };
+        var list = codingsOf(function (c) { return c.codeId === codeId; });
+        var used = Array.from(new Set(list.map(function (c) { return c.fileId; }))).map(function (id) { return files.get(id); }).filter(Boolean);
+        var o = fn(copy(code), Array.from(codes.values()).filter(function (c) { return c.projectId === code.projectId; }).map(copy), list, used.map(copy),
+          codingsOf(function (c) { return c.codeId === otherId; }));
+        (o.delCodings || []).forEach(function (id) { codings.delete(id); });
+        (o.putCodings || []).forEach(function (c) { codings.set(c.id, copy(c)); });
+        (o.putCodes || []).forEach(function (c) { codes.set(c.id, copy(c)); });
+        if (o.delCode) codes.delete(o.delCode);
+        if (o.putNote) settings.set(o.putNote.id, copy(o.putNote));
+        return { out: o.out };
+      },
+      restoreCodeCascade: async function (projectId, codeId, fileIds, fn, noteId) {
+        if (!m.has(projectId)) return { missing: true };
+        var o = fn(Array.from(codes.values()).filter(function (c) { return c.projectId === projectId; }).map(copy),
+          fileIds.map(function (id) { return files.get(id); }).filter(Boolean).map(copy), codingsOf(function (c) { return c.projectId === projectId; }), settings.get(noteId));
+        (o.putCodes || []).forEach(function (c) { codes.set(c.id, copy(c)); });
+        (o.putCodings || []).forEach(function (c) { codings.set(c.id, copy(c)); });
+        if (o.delNote) settings.delete(o.delNote);
+        return { out: o.out };
       },
       mutate: async function (kind, id, fn) {
         var map = kind === 'project' ? m : kind === 'code' ? codes : codings;
@@ -1212,16 +1581,16 @@
         });
         return { written: written };
       },
-      putFileWithCodings: async function (f, list, memos) {
+      putFileWithCodings: async function (f, list, memos, fn) {
         if (!m.has(f.projectId)) return { missing: 'project', written: [] };
+        var head = mergeKey(f.projectId);
+        var o = (fn || onlyAlive(list))(Array.from(codes.values()).filter(function (c) { return c.projectId === f.projectId; }).map(copy),
+          Array.from(settings.values()).filter(function (x) { return x.id.indexOf(head) === 0; }).map(copy));
         files.set(f.id, copy(f));
         (memos || []).forEach(function (x) { pmemos.set(x.id, Object.assign({}, x, { fileId: f.id })); });
-        var written = [];
-        list.forEach(function (c) {
-          if (!codes.has(c.codeId)) return;   // its code is gone: leave this one out
-          codings.set(c.id, copy(c)); written.push(copy(c));
-        });
-        return { written: written };
+        o.codings.forEach(function (c) { codings.set(c.id, copy(c)); });
+        o.notes.forEach(function (x) { settings.set(x.id, copy(x)); });
+        return { written: o.codings.map(copy), lost: o.lost };
       }
     };
   }
@@ -1304,6 +1673,7 @@
         });
       });
     }
+    function notesOf(projectId) { return root.IDBKeyRange.bound(mergeKey(projectId), mergeKey(projectId) + '\uffff'); }
     function one(storeName, mode, fn) { return run(storeName, mode, function (tx) { return fn(tx.objectStore(storeName)); }); }
     return {
       getAll: function () { return one(PROJECTS, 'readonly', function (s) { return s.getAll(); }); },
@@ -1360,7 +1730,7 @@
       },
       // The project and every record that belongs to it go in one transaction. Only keys are read, not transcript text.
       removeProjectCascade: function (projectId) {
-        return run([PROJECTS, FILES, CODES, CODINGS, PMEMOS, AILOG], 'readwrite', function (tx) {
+        return run([PROJECTS, FILES, CODES, CODINGS, PMEMOS, AILOG, SETTINGS], 'readwrite', function (tx) {
           var out = { result: null }, projects = tx.objectStore(PROJECTS);
           var g = projects.get(projectId);
           g.onsuccess = function () {
@@ -1373,6 +1743,7 @@
                 keys.result.forEach(function (key) { store.delete(key); });
                 if (--waiting === 0) {
                   projects.delete(projectId);
+                  tx.objectStore(SETTINGS).delete(notesOf(projectId));
                   out.result = { project: g.result, fileIds: found[FILES], codeIds: found[CODES] };
                 }
               };
@@ -1516,6 +1887,51 @@
                 out.result = 'gone';
               };
             };
+          };
+          return out;
+        });
+      },
+      // In one transaction: read a code, its project's codes, its codings and their files, let fn decide, write what fn gives.
+      removeCodeCascade: function (codeId, fn, otherId) {
+        return run([CODES, CODINGS, FILES, SETTINGS], 'readwrite', function (tx) {
+          const out = { result: { missing: true } }, ks = tx.objectStore(CODES), cs = tx.objectStore(CODINGS);
+          const g = ks.get(codeId);
+          g.onsuccess = function () {
+            if (!g.result) return;
+            const codes = ks.index('projectId').getAll(g.result.projectId), other = otherId ? cs.index('codeId').getAll(otherId) : null;
+            const codings = cs.index('codeId').getAll(codeId);   // asked for after the others, so they are here when it is
+            codings.onsuccess = function () {
+              const gets = Array.from(new Set(codings.result.map(function (c) { return c.fileId; }))).map(function (id) { return tx.objectStore(FILES).get(id); });
+              const finish = function () {
+                const o = fn(g.result, codes.result, codings.result, gets.map(function (x) { return x.result; }).filter(Boolean), other ? other.result : []);
+                (o.delCodings || []).forEach(function (id) { cs.delete(id); });
+                (o.putCodings || []).forEach(function (c) { cs.put(c); });
+                (o.putCodes || []).forEach(function (c) { ks.put(c); });
+                if (o.delCode) ks.delete(o.delCode);
+                if (o.putNote) tx.objectStore(SETTINGS).put(o.putNote);
+                out.result = { out: o.out };
+              };
+              if (gets.length) gets[gets.length - 1].onsuccess = finish; else finish();   // asked for last, so the others are here too
+            };
+          };
+          return out;
+        });
+      },
+      // The same the other way: is the project still there? Then fn(codes, files, codings of the project) says what to put back.
+      restoreCodeCascade: function (projectId, codeId, fileIds, fn, noteId) {
+        return run([PROJECTS, CODES, CODINGS, FILES, SETTINGS], 'readwrite', function (tx) {
+          const out = { result: { missing: true } }, ks = tx.objectStore(CODES), cs = tx.objectStore(CODINGS);
+          const p = tx.objectStore(PROJECTS).getKey(projectId), codes = ks.index('projectId').getAll(projectId);
+          const gets = fileIds.map(function (id) { return tx.objectStore(FILES).get(id); });
+          const note = noteId ? tx.objectStore(SETTINGS).get(noteId) : null;
+          const have = cs.index('projectId').getAll(projectId);
+          have.onsuccess = function () {   // the last one asked for, so the others are here
+            if (p.result === undefined) return;
+            const o = fn(codes.result, gets.map(function (x) { return x.result; }).filter(Boolean), have.result, note ? note.result : undefined);
+            (o.putCodes || []).forEach(function (c) { ks.put(c); });
+            (o.putCodings || []).forEach(function (c) { cs.put(c); });
+            if (o.delNote) tx.objectStore(SETTINGS).delete(o.delNote);
+            out.result = { out: o.out };
           };
           return out;
         });
@@ -1699,27 +2115,19 @@
       },
       // In one transaction: does the project still exist? Put the transcript back, and each coding whose code still exists.
       // Resolves to { written: [...] }, or { missing: 'project', written: [] } with nothing written.
-      putFileWithCodings: function (f, list, memos) {
-        return run([FILES, CODINGS, CODES, PMEMOS, PROJECTS], 'readwrite', function (tx) {
-          const out = { result: { missing: 'project', written: [] } }, cs = tx.objectStore(CODINGS), codesStore = tx.objectStore(CODES);
-          const p = tx.objectStore(PROJECTS).getKey(f.projectId);
-          p.onsuccess = function () {
+      putFileWithCodings: function (f, list, memos, fn) {
+        return run([FILES, CODINGS, CODES, PMEMOS, PROJECTS, SETTINGS], 'readwrite', function (tx) {
+          const out = { result: { missing: 'project', written: [] } };
+          const p = tx.objectStore(PROJECTS).getKey(f.projectId), codes = tx.objectStore(CODES).index('projectId').getAll(f.projectId);
+          const notes = tx.objectStore(SETTINGS).getAll(notesOf(f.projectId));
+          notes.onsuccess = function () {   // the last one asked for, so the others are here
             if (p.result === undefined) return;
-            out.result = { written: [] };
+            const o = (fn || onlyAlive(list))(codes.result, notes.result);
             tx.objectStore(FILES).put(f);
             (memos || []).forEach(function (x) { tx.objectStore(PMEMOS).put(Object.assign({}, x, { fileId: f.id })); });
-            const ids = [];
-            list.forEach(function (c) { if (ids.indexOf(c.codeId) === -1) ids.push(c.codeId); });
-            const alive = {};
-            let waiting = ids.length;
-            const finish = function () {
-              list.forEach(function (c) { if (alive[c.codeId]) { cs.put(c); out.result.written.push(c); } });
-            };
-            if (!waiting) return;
-            ids.forEach(function (id) {
-              const r = codesStore.getKey(id);
-              r.onsuccess = function () { alive[id] = r.result !== undefined; if (--waiting === 0) finish(); };
-            });
+            o.codings.forEach(function (c) { tx.objectStore(CODINGS).put(c); });
+            o.notes.forEach(function (x) { tx.objectStore(SETTINGS).put(x); });
+            out.result = { written: o.codings, lost: o.lost };
           };
           return out;
         });

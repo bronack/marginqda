@@ -246,6 +246,13 @@ module.exports = async function t11(browser, url, label, origin, external, isLoc
   assert.equal(await page.evaluate(() => location.hash.includes('file=')), false, 'the person is not moved');
   await page.locator('#files li', { hasText: 'talk.wav (transcript)' }).getByText('Transcript of talk.wav').waitFor();
   await page.locator('#files li', { has: page.getByRole('button', { name: 'Play and code talk.wav' }) }).getByText('Has a transcript').waitFor();
+  // T27: Search looks in the transcript made from the recording, and in nothing for the recording itself.
+  await page.locator('#nav-search').click();
+  await page.locator('#sr-q').fill('library');
+  await page.locator('#sr-q').press('Enter');
+  await page.locator('#sr-r-h', { hasText: '1 match in 1 transcript' }).waitFor();
+  assert.deepEqual(await page.locator('#sr-list h4').allTextContents(), ['talk.wav (transcript): 1 match']);
+  await page.locator('#sr-back').click();
   assert.deepEqual(await page.evaluate(() => [window.__fake.devices, window.__fake.languages[0], window.__fake.workers === window.__fake.ended]), [['webgpu'], 'es', true]);
   assert.equal(net.asked.length, 7, 'the seven files of one model');
   net.asked.forEach(r => {

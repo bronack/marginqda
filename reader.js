@@ -38,6 +38,11 @@
     var ceLimits = [d.watchLimit($ceDesc, B.MAX.description, 'description'), d.watchLimit($ceEx, B.MAX.example, 'example')];
     function resetCeLimits() { ceLimits.forEach(function (l) { l.reset(); }); }   // the store checks again
     var $quick = $('quick'), $quickName = $('quick-name'), $quickCodes = $('quick-codes'), $quickUndo = $('quick-undo'), $quickMsg = $('quick-msg');
+    var $del = $('ce-del'), $delBox = $('ce-del-confirm'), $delH = $('ce-del-h'), $delText = $('ce-del-text'), $delYes = $('ce-del-yes'), $delNo = $('ce-del-no');
+    var delShown = null;         // what the question on screen says will happen: the delete goes ahead only if that is still so
+    var $merge = $('ce-merge'), $mergeNone = $('ce-merge-none'), $mergePick = $('ce-merge-pick'), $mergeInto = $('ce-merge-into');
+    var $mergeBox = $('ce-merge-confirm'), $mergeH = $('ce-merge-h'), $mergeText = $('ce-merge-text');
+    var mergeShown = null;       // the same for the merge question
     var ceCodeId = null, ceReturn = null, ceMemoBox = null;
     var ceOpened = null;         // the details as the form was filled: only what the person changed is sent
 
@@ -74,9 +79,48 @@
       codes = await d.store().listCodes(project.id);
       var still = {};
       codes.forEach(function (c) { still[c.id] = true; });
-      before.forEach(function (c) { if (!still[c.id]) d.dropDraft('code:' + c.id); });   // removed in another window
+      var gone = before.filter(function (c) { return !still[c.id]; });   // removed in another window
+      gone.forEach(function (c) { d.dropDraft('code:' + c.id); });
       indexCodes();
+      // Its marks and counts go with it.
+      if (gone.length) redraw(projectCodings.filter(function (c) { return still[c.codeId]; }), fileCodings.filter(function (c) { return still[c.codeId]; }), fileMemos);
+      else renderCodebook();
+    }
+
+    // Draw the codebook, the marks and the open panels from these records.
+    function redraw(all, mine, memos) {
+      index(all);
+      fileCodings = mine; fileMemos = memos; indexMemos();
+      if (file) {
+        rebuildBuckets();
+        describeAll();
+        for (var i = 0; i < paraEls.length; i++) if (paraEls[i]) renderPara(i);
+      }
       renderCodebook();
+      if (file) renderMediaCodings();
+      if (!$pass.hidden) refreshPassagePanel();
+    }
+
+    var STALE = 'This page could not show the change. Reload the page.';
+    // Read the codes and codings again, after a change that reaches all over the project. False if the reading failed.
+    async function reread() {
+      try { await readAgain(); return true; } catch (e) { return false; }
+    }
+    async function readAgain() {
+      var f = file, pr = project, store = d.store();
+      if (f && !isMedia()) {
+        var now = await store.getFile(f.id);
+        if (file === f && now && now.text !== text) await reload();   // its words were corrected in another window
+        f = file;
+      }
+      var got = await Promise.all([store.listCodes(pr.id), store.listCodings(pr.id), store.listFiles(pr.id),
+        f ? store.listFileCodings(f.id) : [], f ? store.listPassageMemos(f.id) : []]);
+      if (file !== f || project !== pr) return;
+      codes = got[0]; indexCodes();
+      fileById = {};
+      got[2].forEach(function (source) { fileById[source.id] = source; });
+      if (f) fileById[f.id] = f;
+      redraw(got[1], got[3], got[4]);
     }
 
     function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
@@ -563,6 +607,8 @@
     }
 
     function fillCodeEdit(code) {
+      hideDelete(); hideMerge();
+      $mergeInto.value = '';
       $ceName.value = code.name; $ceDesc.value = code.description || ''; $ceEx.value = code.example || ''; resetCeLimits();
       fillParents(code.parentId);
       ceOpened = { name: code.name, description: code.description || '', example: code.example || '', parentId: code.parentId || '' };
@@ -575,6 +621,23 @@
       var code = codeById[ceCodeId];
       if (!code) { closeCodeEdit(true); return; }
       fillParents($ceParent.value);
+      fillMergeChoices();
+    }
+
+    // The same after an Undo that changed this code: boxes the person has not typed in show what is stored now.
+    function followCodeEdit() {
+      var code = codeById[ceCodeId];
+      if ($ce.hidden || !code) return;
+      var stored = { name: code.name, description: code.description || '', example: code.example || '', parentId: code.parentId || '' };
+      Object.keys(stored).forEach(function (k) {
+        var box = CE_FIELD[k];
+        if (box.value !== ceOpened[k]) return;
+        if (k === 'parentId') fillParents(stored[k]); else box.value = stored[k];
+        ceOpened[k] = stored[k];
+      });
+      resetCeLimits();
+      $ceH.textContent = 'Details for "' + code.name + '"';
+      drawCeMemo(code);
     }
 
     function openCodeEdit(codeId, returnTo) {
@@ -585,6 +648,7 @@
       $ce.hidden = false;
       $ceH.textContent = 'Details for "' + codeById[codeId].name + '"';
       fillCodeEdit(codeById[codeId]);
+      fillMergeChoices();
       markOpen();
       if (typeof $ce.scrollIntoView === 'function') $ce.scrollIntoView({ block: 'nearest' });
       $ceH.focus();
@@ -600,6 +664,7 @@
       var id = ceCodeId;
       if (id && d.hasDraft('code:' + id)) sayCoding('Your memo on "' + (codeById[id] ? codeById[id].name : 'this code') + '" is not saved yet. It is kept for now.');
       $ce.hidden = true;
+      hideDelete(); hideMerge();
       ceMemoBox = null; $ceMemoHolder.textContent = '';
       var back = ceReturn && document.body.contains(ceReturn) ? ceReturn : null;
       if (!back && id) back = editButton(id);
@@ -650,11 +715,220 @@
         else if ($ceForm.contains(document.activeElement) === false && !$ce.hidden) $('ce-save').focus();
       });
     });
+    // ---------- delete a code ----------
+
+    function hideDelete() { delShown = null; $delBox.hidden = true; $del.hidden = false; }
+
+    function askDelete(shown) {
+      hideMerge();
+      delShown = shown;
+      var what = counted(shown.passages, shown.stretches), lines = [];
+      lines.push(what ? what + ' will lose this code.' : 'No passages have this code.');
+      if (shown.passages) lines.push(shown.stretches ? 'The words, recording and passage memos stay.' : 'The words and passage memos stay.');
+      else if (shown.stretches) lines.push('The recording and its memos stay.');
+      if (shown.under) lines.push(plural(shown.under, 'code', 'codes') + ' under it will move up.');
+      if (shown.details.length) lines.push('Its ' + C.joinNames(shown.details) + ' will be deleted.');
+      var unsaved = [];
+      if ($ceDesc.value !== ceOpened.description) unsaved.push('description');
+      if ($ceEx.value !== ceOpened.example) unsaved.push('example');
+      if (d.hasDraft('code:' + ceCodeId)) unsaved.push('memo');
+      if (unsaved.length) lines.push('Unsaved ' + C.joinNames(unsaved) + ' text will be lost.');
+      lines.push('You can Undo right after.');
+      $delH.textContent = 'Delete the code "' + shown.name + '"?';
+      $delText.textContent = '';
+      lines.forEach(function (line) { $delText.appendChild(d.el('p', {}, line)); });
+      $del.hidden = true;
+      $delBox.hidden = false;
+    }
+    // "2 passages and 1 stretch of time", or '' for none.
+    function counted(passages, stretches) {
+      var what = [];
+      if (passages) what.push(plural(passages, 'passage', 'passages'));
+      if (stretches) what.push(plural(stretches, 'stretch of time', 'stretches of time'));
+      return what.join(' and ');
+    }
+    // The heading and both answers on screen together, with the focus on No.
+    function showQuestion(box, no) {
+      box.scrollIntoView({ block: 'start' });   // the middle would put the lower answer under the bar for coding
+      no.focus({ preventScroll: true });
+    }
+
+    // The focus goes to Undo where it can be seen: in the middle, clear of the bars at the top and bottom.
+    function focusUndo() {
+      $undoBtn.focus({ preventScroll: true });
+      $undoBtn.scrollIntoView({ block: 'center' });
+    }
+
+    // Without okayed, nothing is deleted: the store says what would happen, and the person is asked.
+    function deleteCode(okayed) {
+      if (d.busy() || !project || !ceCodeId) return;
+      var id = ceCodeId, name = codeById[id].name;
+      d.guarded(async function () {
+        var r = await d.store().deleteCode(id, okayed);
+        if (r.error) { await refreshCodes(); sayCoding(r.error, 'error'); return 'gone'; }
+        if (r.confirm) {
+          askDelete(r.confirm);
+          if (okayed) sayCoding('This code changed since you were asked, so nothing was deleted. Please check again.', 'error');
+          return 'ask';
+        }
+        name = r.undo.code.name;
+        d.dropDraft('code:' + id);
+        closeCodeEdit(false);
+        undo = { kind: 'delcode', rec: r.undo, text: 'Deleted the code "' + name + '".' };
+        showUndo();
+        if (!(await reread())) { sayCoding('Deleted the code "' + name + '". ' + STALE, 'error'); return 'deleted'; }
+        var had = counted(r.passages, r.stretches);
+        sayCoding('Deleted the code "' + name + '".' + (had ? ' ' + had + ' no longer ' + (r.passages + r.stretches === 1 ? 'has' : 'have') + ' it.' : '') +
+          ' You can choose Undo to put it back.' + (d.temporary() ? KEEP_NOTE : ''), 'ok');
+        return 'deleted';
+      }, sayCoding).then(function (res) {
+        if (res === 'ask') showQuestion($delBox, $delNo);
+        else if (res === 'deleted') focusUndo();
+        else if (res === 'gone') $codeName.focus();
+      });
+    }
+    function keepCode() {
+      var name = delShown.name;
+      hideDelete();
+      sayCoding('Kept "' + name + '". Nothing was deleted.');
+      $del.focus();
+    }
+    $del.addEventListener('click', function () { deleteCode(); });
+    $delYes.addEventListener('click', function () { if (delShown) deleteCode(delShown); });
+    $delNo.addEventListener('click', function () { if (!d.busy() && delShown) keepCode(); });
+
+    // ---------- merge into another code ----------
+
+    function hideMerge() {
+      mergeShown = null; $mergePick.hidden = true; $mergeBox.hidden = true; d.fieldError($mergeInto, null);
+      $merge.hidden = !$mergeNone.hidden;
+    }
+    function fillMergeChoices() {
+      var chosen = $mergeInto.value, others = codes.filter(function (c) { return c.id !== ceCodeId; });
+      $mergeInto.textContent = '';
+      $mergeInto.appendChild(d.el('option', { value: '' }, 'Choose a code'));
+      others.forEach(function (c) { $mergeInto.appendChild(d.el('option', { value: c.id }, c.name)); });
+      var still = others.some(function (c) { return c.id === chosen; });
+      $mergeInto.value = still ? chosen : '';
+      $mergeNone.hidden = others.length > 0;
+      if (!others.length || (chosen && !still)) hideMerge();
+      else if ($mergePick.hidden && $mergeBox.hidden) $merge.hidden = false;
+    }
+    function pickMerge(error) {
+      hideDelete(); hideMerge();
+      if (!$mergeNone.hidden) { if (error) sayCoding(error, 'error'); return; }   // nothing left to merge into
+      $merge.hidden = true;
+      $mergePick.hidden = false;
+      if (error) d.fieldError($mergeInto, error);
+      $mergeInto.focus();
+    }
+    function cancelMerge() {
+      hideMerge();
+      sayCoding('Nothing was merged.');
+      $merge.focus();
+    }
+
+    // One short line for each fact that applies.
+    function askMerge(shown) {
+      mergeShown = shown;
+      // The long names are in the heading. The lines say them as little as they can, so that both answers stay on screen.
+      var from = '"' + shown.name + '"', into = '"' + shown.into + '"', what = counted(shown.passages, shown.stretches), lines = [];
+      var both = counted(shown.both.passages, shown.both.stretches), one = shown.both.passages + shown.both.stretches === 1;
+      lines.push(what ? what + ' will move.' : 'No passages have ' + from + '.');
+      if (both) lines.push(both + ' had both codes. ' + (one ? 'It counts once.' : 'They count once.'));
+      lines.push(from + ' will be removed.');
+      var moves = shown.details.length;
+      if (moves) lines.push('Its ' + C.joinNames(shown.details) + (moves === 1 ? ' moves too.' : ' move too.'));
+      if (shown.under) lines.push(plural(shown.under, 'code', 'codes') + ' under it ' + (shown.under === 1 ? 'moves' : 'move') + ' too.');
+      if (shown.up) lines.push(into + ' moves up.');
+      lines.push('You can Undo right after.');
+      $mergeH.textContent = 'Merge ' + from + ' into ' + into + '?';
+      $mergeText.textContent = '';
+      lines.forEach(function (line) { $mergeText.appendChild(d.el('p', {}, line)); });
+      $mergePick.hidden = true;
+      $mergeBox.hidden = false;
+    }
+
+    // Typing that is not saved would be lost, or would later be saved over the merged text. So it is dealt with first.
+    function mergeWaits(intoId) {
+      var typed = $ceName.value !== ceOpened.name || $ceDesc.value !== ceOpened.description || $ceEx.value !== ceOpened.example || $ceParent.value !== ceOpened.parentId;
+      if (typed) return 'Save your changes to this code first.';
+      var id = [ceCodeId, intoId].find(function (x) { return d.hasDraft('code:' + x); });
+      return id ? 'The memo on "' + codeById[id].name + '" has text that is not saved. Save it first.' : '';
+    }
+
+    function mergeCode(okayed) {
+      if (d.busy() || !project || !ceCodeId) return;
+      var id = ceCodeId, into = $mergeInto.value;
+      if (!codeById[into]) { pickMerge('Please choose the code to keep.'); return; }
+      var waits = mergeWaits(into);
+      if (waits) { pickMerge(waits); return; }
+      var failed = '';
+      d.guarded(async function () {
+        var r = await d.store().mergeCodes(id, into, okayed);
+        if (r.error) {
+          if (r.codesChanged) await refreshCodes();
+          if ($ce.hidden) { sayCoding(r.error, 'error'); return 'gone'; }
+          failed = r.error;
+          return 'pick';
+        }
+        if (r.confirm) {
+          askMerge(r.confirm);
+          if (okayed) sayCoding('These codes changed since you were asked, so nothing was merged. Please check again.', 'error');
+          return 'ask';
+        }
+        var done = 'Merged "' + r.undo.code.name + '" into "' + r.undo.into.name + '".';
+        closeCodeEdit(false);
+        undo = { kind: 'merge', rec: r.undo, text: done };
+        showUndo();
+        if (!(await reread())) { sayCoding(done + ' ' + STALE, 'error'); return 'merged'; }
+        // What the kept code has now, not what moved: passages that had both codes are one.
+        var places = { true: new Set(), false: new Set() };
+        projectCodings.forEach(function (c) { if (c.codeId === into) places[!!fileById[c.fileId] && M.isMedia(fileById[c.fileId])].add(c.fileId + ':' + c.start + ':' + c.end); });
+        var has = counted(places.false.size, places.true.size);
+        sayCoding(done + (has ? ' "' + r.undo.into.name + '" now has ' + has + '.' : '') + ' You can choose Undo to have both codes again.' + (d.temporary() ? KEEP_NOTE : ''), 'ok');
+        return 'merged';
+      }, sayCoding).then(function (res) {
+        if (res === 'ask') showQuestion($mergeBox, $('ce-merge-no'));
+        else if (res === 'pick') pickMerge(failed);
+        else if (res === 'merged') focusUndo();
+        else if (res === 'gone') $codeName.focus();
+      });
+    }
+    $merge.addEventListener('click', function () { if (!d.busy()) pickMerge(); });
+    $mergeInto.addEventListener('change', function () { d.fieldError($mergeInto, null); });
+    $('ce-merge-next').addEventListener('click', function () { mergeCode(); });
+    $('ce-merge-cancel').addEventListener('click', function () { if (!d.busy()) cancelMerge(); });
+    $('ce-merge-yes').addEventListener('click', function () { if (mergeShown) mergeCode(mergeShown); });
+    $('ce-merge-no').addEventListener('click', function () { if (!d.busy() && mergeShown) cancelMerge(); });
+
+    function restoredMsg(r, was) {
+      var out = ['Undone. The code "' + r.code.name + '" is back.'];
+      if (r.renamed) out.push('Another code is now called "' + was + '", so this one has a new name.');
+      if (r.topLevel) out.push('Its parent code is gone, so it is at the top level.');
+      if (r.unmoved) out.push(plural(r.unmoved, 'code', 'codes') + ' did not move back under it, because of changes made since.');
+      var gone = counted(r.gone.passages, r.gone.stretches);
+      if (gone) out.push(gone + ' could not get it back, because the transcript or recording was removed.');
+      function named(list) {
+        var some = list.slice(0, 3).map(function (t) { return LQ + C.shorten(t, 40) + RQ; });
+        if (list.length > 3) some.push((list.length - 3) + ' more');
+        return C.joinNames(some);
+      }
+      if (r.left.length) out.push('It could not be put back on ' + named(r.left) + ', because the words there changed.');
+      if (r.lost && r.lost.length) out.push('"' + r.kept + '" could not be kept on ' + named(r.lost) + ' as it was, because the words there changed.');
+      // after a merge only
+      var since = r.changedSince ? counted(r.changedSince.passages, r.changedSince.stretches) : '';
+      if (since) out.push(since + ' did not get it back, because of changes made since.');
+      if (r.edited && r.edited.length) out.push('The ' + C.joinNames(r.edited) + ' of "' + r.kept + '" changed since, so ' + (r.edited.length === 1 ? 'it stays as it is' : 'they stay as they are') + '.');
+      if (r.stayed) out.push('"' + r.kept + '" stays where it is now.');
+      return out.join(' ');
+    }
+
     // Closing never loses typing: an unsaved memo is kept, and the message says so.
     function closeCodeEditByPerson() { closeCodeEdit(true); }
     $ceClose.addEventListener('click', function () { if (!d.busy()) closeCodeEditByPerson(); });
     $ce.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape') { ev.preventDefault(); if (!d.busy()) closeCodeEditByPerson(); }
+      if (ev.key === 'Escape') { ev.preventDefault(); if (!d.busy()) { if (delShown) keepCode(); else if (!$mergePick.hidden || !$mergeBox.hidden) cancelMerge(); else closeCodeEditByPerson(); } }
     });
 
     function saveCodeMemo(text, box) {
@@ -1506,6 +1780,15 @@
           renderCodebook();
           msg = 'Undone. The code "' + u.name + '" is removed from the codebook.';
           focusAt = 'codes';
+        } else if (u.kind === 'delcode' || u.kind === 'merge') {
+          var rc = u.kind === 'merge' ? await d.store().restoreMerge(u.rec) : await d.store().restoreCode(u.rec);
+          clearUndo();
+          var drawn = await reread();
+          if (drawn && !rc.error) followCodeEdit();
+          if (rc.error) { sayCoding(rc.error, 'error'); return 'codes'; }
+          if (!drawn) { sayCoding(restoredMsg(rc, u.rec.code.name) + ' ' + STALE, 'error'); return 'codes'; }
+          msg = restoredMsg(rc, u.rec.code.name);
+          focusAt = { code: rc.code.id };
         } else if (u.kind === 'edit') {
           var re = await d.store().updateCode(u.id, u.before);
           if (re.error) { if (re.codesChanged) await refreshCodes(); clearUndo(); sayCoding(re.error, 'error'); return; }
@@ -1557,6 +1840,7 @@
         if (res && typeof res === 'object') {
           var target = null;
           if (res.line !== undefined) { linked.focusLine(res.line); return; }
+          if (res.code) target = codeButton(res.code);
           if (res.edit) target = (res.memo && ceMemoBox && !$ce.hidden) ? ceMemoBox.area : (!$ce.hidden ? $ceName : editButton(res.edit));
           else if (res.passage) {
             var ta = document.getElementById('pm-' + res.passage);
@@ -1613,7 +1897,7 @@
       var spans = open ? passSpans.map(function (s) { return moved.place(s); }) : [];
       closeTag(false); closeCodePassages(false);
       if (open) { $pass.hidden = true; passSpans = []; passIds = []; } else closePassage(false);
-      clearUndo();   // what it remembers may point at places that have moved
+      if (!undo || (undo.kind !== 'delcode' && undo.kind !== 'merge')) clearUndo();   // what it remembers may point at places that have moved (a deleted or merged code is followed to them)
       dropNativeSelection();
       file = got[0]; text = file.text; paras = C.paragraphs(text); sents = null;
       pick = null; resume = clicked = null; pendingSync = false;
@@ -1747,6 +2031,7 @@
       pick = null; resume = clicked = null; tagPick = null; pickMsgShown = false; undo = null; tagReturn = null; passReturn = null; passIds = []; passSpans = []; fileMemos = []; memoByKey = {};
       codePassCodeId = null; codePassReturn = null; pendingJump = null;
       ceCodeId = null; ceReturn = null; ceMemoBox = null; ceOpened = null; $ceMemoHolder.textContent = ''; $ce.hidden = true;
+      hideDelete(); hideMerge();
       $passMemos.textContent = '';
       var quote = $pass.querySelector('#passage-quote');
       if (quote) quote.remove();

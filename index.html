@@ -37,6 +37,7 @@
   </ul>
   <p class="group" id="g-explore">Explore</p>
   <ul aria-labelledby="g-explore">
+    <li><button type="button" id="nav-search" data-go="search=1">Search</button></li>
     <li><button type="button" id="ai-project-ask" data-go="ask=new">Ask your data</button></li>
     <li><button type="button" id="ai-project-themes" data-go="themes=1">Find themes</button></li>
   </ul>
@@ -97,6 +98,7 @@
     <button type="button" id="t-fix" class="tool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l4-12 4 12M5.5 14h5M14 15l3 3 5-7"/></svg><span>Fix a word</span></button>
   </div>
   <div class="tools" id="m-explore" role="group" aria-label="Explore" hidden>
+    <button type="button" id="t-search" class="tool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a6 6 0 100 12 6 6 0 000-12zM14.5 14.5L20 20"/></svg><span>Search</span></button>
     <button type="button" id="t-ask" class="tool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11h-8l-5 4v-4H4zM9 9h6M9 12h4"/></svg><span>Ask your data</span></button>
     <button type="button" id="t-themes" class="tool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><span>Find themes</span></button>
     <button type="button" id="t-log" class="tool"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg><span>AI log</span></button>
@@ -111,6 +113,7 @@
 <div id="status" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
 <main id="main" tabindex="-1">
   <p id="page-msg" class="homemsg" aria-live="polite"></p>
+  <div id="backbar"><button type="button" id="back-ask" class="plain" hidden>Back to your answer</button></div>
   <p id="warn" class="warn" hidden></p>
 
   <div id="home">
@@ -533,6 +536,26 @@
     </section>
   </div>
 
+  <div id="search" hidden>
+    <p><button type="button" id="sr-back" class="plain">Back to project</button></p>
+    <h2 id="sr-h" tabindex="-1">Search</h2>
+    <p>This searches all your transcripts.</p>
+    <p id="sr-err" class="err" role="alert" hidden></p>
+    <p id="sr-empty" class="note" hidden>Add a transcript to this project first.</p>
+    <form id="sr-form" novalidate hidden>
+      <label for="sr-q">Word or phrase</label>
+      <input id="sr-q" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button type="submit">Search</button>
+    </form>
+    <p id="sr-msg" class="codemsg" role="status" aria-live="polite"></p>
+    <section id="sr-result" aria-labelledby="sr-r-h" hidden>
+      <h3 id="sr-r-h" tabindex="-1"></h3>
+      <div id="sr-list"></div>
+      <p id="sr-shown" class="hint"></p>
+      <p><button type="button" id="sr-more" class="plain">Show 50 more</button></p>
+    </section>
+  </div>
+
   <div id="words" hidden>
     <p><button type="button" id="fw-back" class="plain">Back to project</button></p>
     <h2 id="fw-h" tabindex="-1">Fix a word everywhere</h2>
@@ -613,7 +636,6 @@
   <div id="reader" hidden>
     <div class="topbar">
       <button type="button" id="back-project" class="plain">Back to project</button>
-      <button type="button" id="back-ask" class="plain" hidden>Back to your answer</button>
       <button type="button" id="sg-jump" class="plain" hidden>AI suggestions</button>
       <div class="sizer" role="group" aria-label="Text size">
         <button type="button" id="smaller" class="plain" aria-label="Smaller text" title="Smaller text">A</button>
@@ -779,6 +801,37 @@
             </div>
           </form>
           <div id="ce-memo"></div>
+          <div class="row">
+            <button type="button" id="ce-merge" class="plain">Merge into another code</button>
+          </div>
+          <p id="ce-merge-none" class="hint" hidden>To merge codes, add another code first.</p>
+          <div id="ce-merge-pick" class="panel" hidden>
+            <label for="ce-merge-into">Code to keep</label>
+            <select id="ce-merge-into"></select>
+            <div class="row">
+              <button type="button" id="ce-merge-next">Continue</button>
+              <button type="button" id="ce-merge-cancel" class="plain">Cancel</button>
+            </div>
+          </div>
+          <div id="ce-merge-confirm" class="panel" role="group" aria-labelledby="ce-merge-h" aria-describedby="ce-merge-text" hidden>
+            <h4 id="ce-merge-h"></h4>
+            <div id="ce-merge-text"></div>
+            <div class="row">
+              <button type="button" id="ce-merge-yes" class="danger">Yes, merge</button>
+              <button type="button" id="ce-merge-no" class="plain">No, keep both</button>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" id="ce-del" class="plain">Delete this code</button>
+          </div>
+          <div id="ce-del-confirm" class="panel" role="group" aria-labelledby="ce-del-h" aria-describedby="ce-del-text" hidden>
+            <h4 id="ce-del-h"></h4>
+            <div id="ce-del-text"></div>
+            <div class="row">
+              <button type="button" id="ce-del-yes" class="danger">Yes, delete this code</button>
+              <button type="button" id="ce-del-no" class="plain">No, keep it</button>
+            </div>
+          </div>
         </section>
         <details id="codebook" open>
           <summary id="codebook-sum">Codebook</summary>
@@ -906,6 +959,7 @@
 <script src="media.js"></script>
 <script src="speech.js"></script>
 <script src="words.js"></script>
+<script src="search.js"></script>
 <script src="share.js"></script>
 <script src="project-file.js"></script>
 <script src="open-export.js"></script>
@@ -927,6 +981,7 @@
 <script src="themes.js"></script>
 <script src="themes-ui.js"></script>
 <script src="words-ui.js"></script>
+<script src="search-ui.js"></script>
 <script src="transcribe-ui.js"></script>
 <script src="reader.js"></script>
 <script src="shell.js"></script>
